@@ -50,7 +50,7 @@ Clicking also starts the music (browsers require a click before audio can play).
 - Press **🎵 Start calming music / 🔇 Stop music** in the panel to toggle the music.
 - Add `?view` to the URL (e.g. `http://localhost:8000/?view`) for a postcard view
   of the whole island — handy for a thumbnail.
-- Everything is generated in code (grass blades are instanced) for smooth Quest performance.
+- Everything is generated in code for smooth Quest performance.
 
 ## Troubleshooting
 

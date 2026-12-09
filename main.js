@@ -186,93 +186,6 @@ for (let i = 0; i < 22; i++) {
   island.add(rock);
 }
 
-// Thousands of grass blades (instanced for performance)
-{
-  const bladeGeo = new THREE.ConeGeometry(0.021, 0.2, 4);
-  bladeGeo.translate(0, 0.09, 0);
-  const bladeMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
-  const count = 5200;
-  const blades = new THREE.InstancedMesh(bladeGeo, bladeMat, count);
-  const dummy = new THREE.Object3D();
-  const color = new THREE.Color();
-  for (let i = 0; i < count; i++) {
-    const r = Math.sqrt(Math.random()) * (TOP_RADIUS - 0.25);
-    const a = Math.random() * Math.PI * 2;
-    dummy.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-    dummy.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * Math.PI, (Math.random() - 0.5) * 0.5);
-    const s = 0.55 + Math.random() * 0.75;
-    dummy.scale.set(s, s * (0.75 + Math.random() * 0.55), s);
-    dummy.updateMatrix();
-    blades.setMatrixAt(i, dummy.matrix);
-    color.setHSL(0.29 + Math.random() * 0.06, 0.5 + Math.random() * 0.18, 0.32 + Math.random() * 0.16);
-    blades.setColorAt(i, color);
-  }
-  blades.receiveShadow = false;
-  island.add(blades);
-}
-
-// Little flowers scattered in the grass
-{
-  const stemMat = new THREE.MeshStandardMaterial({ color: 0x3f8f3e, roughness: 1 });
-  const headMats = [0xffffff, 0xffd94a, 0xff9ec6, 0xb79cff].map(
-    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, emissive: c, emissiveIntensity: 0.08 }),
-  );
-  const stemGeo = new THREE.CylinderGeometry(0.015, 0.02, 0.32, 5);
-  stemGeo.translate(0, 0.16, 0);
-  const headGeo = new THREE.SphereGeometry(0.052, 10, 8);
-  for (let i = 0; i < 70; i++) {
-    const r = 1.2 + Math.sqrt(Math.random()) * 9.2;
-    const a = Math.random() * Math.PI * 2;
-    const flower = new THREE.Group();
-    const stem = new THREE.Mesh(stemGeo, stemMat);
-    const head = new THREE.Mesh(headGeo, headMats[i % headMats.length]);
-    head.position.y = 0.33;
-    head.scale.y = 0.6;
-    head.castShadow = true;
-    flower.add(stem, head);
-    flower.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-    flower.rotation.z = (Math.random() - 0.5) * 0.25;
-    island.add(flower);
-  }
-}
-
-/* --------------------------------- clouds --------------------------------- */
-
-const clouds = [];
-{
-  const cloudMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 1,
-    transparent: true,
-    opacity: 0.96,
-    emissive: 0xffffff,
-    emissiveIntensity: 0.14,
-    flatShading: true,
-  });
-  for (let i = 0; i < 18; i++) {
-    const cloud = new THREE.Group();
-    const puffs = 4 + Math.floor(Math.random() * 4);
-    for (let j = 0; j < puffs; j++) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), cloudMat);
-      puff.position.set(
-        j * 0.95 - puffs * 0.45 + (Math.random() - 0.5) * 0.5,
-        (Math.random() - 0.35) * 0.55,
-        (Math.random() - 0.5) * 1.0,
-      );
-      puff.scale.set(0.95 + Math.random() * 0.7, 0.72 + Math.random() * 0.35, 0.85 + Math.random() * 0.45);
-      cloud.add(puff);
-    }
-    const angle = Math.random() * Math.PI * 2;
-    const dist = i < 7 ? rand(17, 30) : rand(35, 95);
-    const y = i < 7 ? rand(-15, -9) : rand(-18, 15);
-    cloud.position.set(Math.cos(angle) * dist, y, Math.sin(angle) * dist);
-    const s = rand(1.3, i < 7 ? 2.6 : 4.2);
-    cloud.scale.setScalar(s);
-    scene.add(cloud);
-    clouds.push({ group: cloud, speed: rand(0.12, 0.4) * (Math.random() > 0.5 ? 1 : -1) });
-  }
-}
-
 function rand(a, b) { return a + Math.random() * (b - a); }
 
 /* ------------------------- pollen + butterflies --------------------------- */
@@ -662,12 +575,6 @@ if ("xr" in navigator) {
 /* ------------------------------ environment ------------------------------- */
 
 function updateEnvironment(t, dt) {
-  for (const c of clouds) {
-    c.group.position.x += c.speed * dt;
-    if (c.group.position.x > 120) c.group.position.x = -120;
-    if (c.group.position.x < -120) c.group.position.x = 120;
-  }
-
   // Drifting pollen
   const pos = pollen.geometry.attributes.position;
   for (let i = 0; i < pos.count; i++) {
