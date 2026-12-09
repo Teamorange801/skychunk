@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>SkyChunk — Gorilla Tag WebXR</title>
+  <meta name="description" content="A tiny floating chunk of grass in a blue sky. Push the ground, swing your arms, and climb with Gorilla Tag locomotion." />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <main id="app">
+    <section class="panel" aria-label="Game instructions">
+      <p class="eyebrow">WEBXR • GORILLA TAG LOCOMOTION</p>
+      <h1>🌿 SkyChunk</h1>
+      <p class="sub">One chunk of grass. A big blue sky. Nothing else to stand on.</p>
+
+      <div class="controls" id="vr-button" aria-label="Enter VR"></div>
+
+      <div class="row">
+        <button id="musicBtn" type="button">🎵 Start calming music</button>
+        <button id="resetBtn" type="button">↺ Back to the grass</button>
+      </div>
+
+      <p id="status" class="status">Checking for a VR headset…</p>
+
+      <details open>
+        <summary>How to move like a gorilla</summary>
+        <ul>
+          <li><strong>Swing your arms</strong> down and back to run.</li>
+          <li><strong>Push the grass</strong> down to jump.</li>
+          <li><strong>Grab the dirt sides</strong> and pull down to climb back up.</li>
+          <li><strong>Squeeze both grips</strong> together to respawn.</li>
+        </ul>
+        <p class="desktop-note">
+          No headset? Click the scene for mouse-look, then use
+          <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move and <kbd>Space</kbd> to jump.
+          Hold <kbd>Shift</kbd> to bounce faster.
+        </p>
+      </details>
+    </section>
+
+    <p class="credit">Best experienced in VR on Quest / other WebXR headsets over HTTPS or localhost.</p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
