@@ -7,9 +7,8 @@ Source: https://github.com/Teamorange801/skychunk (hosted free via GitHub Pages)
 One floating chunk of grass in a big blue sky. No other land, no stores, no levels —
 just push the ground, swing your arms, and try not to fall off.
 
-- **Engine:** Three.js (WebXR) — `index.html`, `main.js`, `audio.js`, `styles.css`
+- **Engine:** Three.js (WebXR) — `index.html`, `main.js`, `styles.css`
 - **Locomotion:** Gorilla Tag-style arm swinging (planted-hand pushing). No thumbstick walking.
-- **Music:** generative calming WebAudio — soft pads, pentatonic plucks, wind and birds. No audio files.
 
 ## Run it
 
@@ -23,7 +22,6 @@ python3 -m http.server 8000
 ```
 
 Click the scene for mouse-look, then `WASD` to move, `Space` to jump, `Shift` to move faster.
-Clicking also starts the music (browsers require a click before audio can play).
 
 ### In VR (Quest / PCVR)
 
@@ -47,7 +45,6 @@ Clicking also starts the music (browsers require a click before audio can play).
 
 ## Extras
 
-- Press **🎵 Start calming music / 🔇 Stop music** in the panel to toggle the music.
 - Add `?view` to the URL (e.g. `http://localhost:8000/?view`) for a postcard view
   of the whole island — handy for a thumbnail.
 - Everything is generated in code for smooth Quest performance.
@@ -59,5 +56,3 @@ Clicking also starts the music (browsers require a click before audio can play).
   WebXR-capable browser.
 - **No movement in VR:** your hands must actually travel — swing them down/back
   like you're gorilla-running. Small wrist flicks won't register as pushes.
-- **Music silent:** click the page (or the music button) once; autoplay policies
-  block sound before any interaction.

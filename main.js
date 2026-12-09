@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { VRButton } from "three/addons/webxr/VRButton.js";
-import { CalmMusic } from "./audio.js";
 
 /* ------------------------- seeded randomness -------------------------- */
 // Fixed seed (mulberry32) so generated layout is identical on every load.
@@ -21,9 +20,7 @@ function rand(a, b) { return a + rng() * (b - a); }
 /* ---------------------------------- setup --------------------------------- */
 
 const statusEl = document.querySelector("#status");
-const musicBtn = document.querySelector("#musicBtn");
 const resetBtn = document.querySelector("#resetBtn");
-const music = new CalmMusic();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -471,7 +468,6 @@ document.addEventListener("mousemove", (e) => {
 });
 
 renderer.domElement.addEventListener("click", () => {
-  music.start().then(updateMusicButton);
   if (!renderer.xr.isPresenting && !pointerLocked) {
     renderer.domElement.requestPointerLock?.();
   }
@@ -535,23 +531,12 @@ function resetPlayer() {
 
 resetBtn.addEventListener("click", resetPlayer);
 
-/* ---------------------------------- music --------------------------------- */
-
-function updateMusicButton() {
-  musicBtn.textContent = music.playing ? "🔇 Stop music" : "🎵 Start calming music";
-}
-musicBtn.addEventListener("click", async () => {
-  await music.toggle();
-  updateMusicButton();
-});
-
 /* ------------------------------ XR lifecycle ------------------------------ */
 
 renderer.xr.addEventListener("sessionstart", () => {
   camera.position.set(0, 0, 0);
   camera.rotation.set(0, 0, 0);
   for (const h of controllers) h.prevRigPos = null;
-  music.start().then(updateMusicButton);
   statusEl.textContent = "You are in VR — swing your arms to run!";
 });
 renderer.xr.addEventListener("sessionend", () => {
