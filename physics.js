@@ -21,6 +21,9 @@
 
 export const GRAVITY = 9.8;
 export const PHYSICS_SUBSTEP = 1 / 120;
+// Prefab colliders have no material (fileID 0) -> Unity default PhysX
+// material: dynamic friction 0.6, bounciness 0.
+export const CONTACT_FRICTION = 0.6;
 
 const v3 = (x = 0, y = 0, z = 0) => ({ x, y, z });
 const clone = (a) => ({ x: a.x, y: a.y, z: a.z });
@@ -114,17 +117,21 @@ export class PhysicsWorld {
     this.island = island;
   }
 
-  resolveBody(body) {
+  resolveBody(body, h = PHYSICS_SUBSTEP) {
     let grounded = false;
+    let contactNormal = null;
+    let contactDepth = 0;
     for (const s of body.spheres) {
       const wp = add(body.position, s.offset);
       const c = this.island.closestPoint(wp);
-      if (c.distance < s.radius) {
-        const push = scale(c.normal, s.radius - c.distance);
+      const depth = s.radius - c.distance;
+      if (depth > 0) {
+        const push = scale(c.normal, depth);
         body.position = add(body.position, push);
         const vn = dot(body.velocity, c.normal);
         if (vn < 0) body.velocity = sub(body.velocity, scale(c.normal, vn));
         if (c.normal.y > 0.4) grounded = true;
+        if (depth > contactDepth) { contactDepth = depth; contactNormal = c.normal; }
       }
     }
     if (body.capsule) {
@@ -161,12 +168,27 @@ export class PhysicsWorld {
       }
       bestT = (lo + hi) / 2;
       const c = this.island.closestPoint(pointAt(bestT));
-      if (c.distance < radius) {
-        const push = scale(c.normal, radius - c.distance);
+      const depth = radius - c.distance;
+      if (depth > 0) {
+        const push = scale(c.normal, depth);
         body.position = add(body.position, push);
         const vn = dot(body.velocity, c.normal);
         if (vn < 0) body.velocity = sub(body.velocity, scale(c.normal, vn));
         if (c.normal.y > 0.4) grounded = true;
+        if (depth > contactDepth) { contactDepth = depth; contactNormal = c.normal; }
+      }
+    }
+    if (contactNormal) {
+      // Coulomb friction against the strongest contact: decelerate the
+      // tangential velocity by mu*g*h per substep, stopping at zero.
+      const n = contactNormal;
+      const vNormal = scale(n, dot(body.velocity, n));
+      let vt = sub(body.velocity, vNormal);
+      const sp = length(vt);
+      if (sp > 0) {
+        const decel = CONTACT_FRICTION * GRAVITY * h;
+        vt = scale(vt, sp <= decel ? 0 : (sp - decel) / sp);
+        body.velocity = add(vNormal, vt);
       }
     }
     return grounded;
@@ -182,7 +204,7 @@ export class PhysicsWorld {
       body.position.x += body.velocity.x * h;
       body.position.y += body.velocity.y * h;
       body.position.z += body.velocity.z * h;
-      if (this.resolveBody(body)) grounded = true;
+      if (this.resolveBody(body, h)) grounded = true;
     }
     return grounded;
   }

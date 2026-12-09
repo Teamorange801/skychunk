@@ -276,11 +276,13 @@ function makeHand() {
 const controllers = [];
 for (let i = 0; i < 2; i++) {
   const grip = renderer.xr.getControllerGrip(i);
-  grip.add(makeHand());
+  const visual = makeHand();
+  grip.add(visual);
   rig.add(grip);
 
   const state = {
     grip,
+    visual,
     squeezing: false,
   };
   grip.addEventListener("connected", (e) => {
@@ -290,6 +292,20 @@ for (let i = 0; i < 2; i++) {
   grip.addEventListener("disconnected", () => { state.squeezing = false; });
   controllers.push(state);
 }
+
+// Gorilla rig scale: the real rig is short (head ~1.1 m) so hands reach the
+// ground without crouching. rig.scale shrinks camera/grip world offsets;
+// hand visuals are counter-scaled to keep their world size. Calibrated to
+// the user's measured height on VR session start (see below).
+const GORILLA_HEAD_HEIGHT = 1.1;
+let rigScale = 0.66;
+function applyRigScale(s) {
+  rigScale = s;
+  rig.scale.setScalar(s);
+  for (const c of controllers) c.visual.scale.setScalar(1 / s);
+}
+applyRigScale(rigScale);
+let awaitingHeightCalibration = false;
 
 /* ------------------------ GorillaLocomotion port -------------------------- */
 // Direct port of AnotherAxiom's Player.cs (see physics.js for the package
@@ -365,9 +381,10 @@ function syncRigFromBody() {
 const _camQuat = new THREE.Quaternion();
 const _capsuleOff = new THREE.Vector3();
 function refreshBodyColliders() {
-  const hx = camera.position.x;
-  const hy = camera.position.y;
-  const hz = camera.position.z;
+  // Scaled world offsets from the rig origin (camera local pose is unscaled).
+  const hx = camera.position.x * rigScale;
+  const hy = camera.position.y * rigScale;
+  const hz = camera.position.z * rigScale;
   playerBody.spheres = [
     { offset: { x: 0, y: 0.15, z: 0 }, radius: 0.15 },
     { offset: { x: hx, y: hy, z: hz }, radius: GORILLA_DEFAULTS.headRadius },
@@ -384,6 +401,13 @@ function refreshBodyColliders() {
 
 function updateGorillaLocomotion(dt) {
   if (dt <= 0) return;
+
+  if (awaitingHeightCalibration && camera.position.y > 0.5) {
+    const s = THREE.MathUtils.clamp(GORILLA_HEAD_HEIGHT / camera.position.y, 0.45, 0.85);
+    applyRigScale(s);
+    awaitingHeightCalibration = false;
+    locomotion.requestInit();
+  }
 
   // Rigidbody velocity persists between physics steps and locomotion writes.
   locomotion.velocity.x = playerVel.x;
@@ -473,6 +497,7 @@ resetBtn.addEventListener("click", resetPlayer);
 renderer.xr.addEventListener("sessionstart", () => {
   camera.position.set(0, 0, 0);
   camera.rotation.set(0, 0, 0);
+  awaitingHeightCalibration = true;
   locomotion.requestInit();
   statusEl.textContent = "You are in VR — swing your arms to run!";
 });
