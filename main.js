@@ -173,19 +173,6 @@ for (const [y, color] of [[-0.9, 0x754b2c], [-1.9, 0x9b6b40], [-2.7, 0x6e4527]])
   island.add(ring);
 }
 
-// Loose rocks tucked around the underside and edge
-const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d8d84, roughness: 1, flatShading: true });
-for (let i = 0; i < 22; i++) {
-  const a = Math.random() * Math.PI * 2;
-  const y = -Math.random() * 4.4 - 0.4;
-  const rad = Math.max(radiusAtY(y) - 0.25, 0.4);
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + Math.random() * 0.5, 0), rockMat);
-  rock.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
-  rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-  rock.scale.y = 0.65;
-  island.add(rock);
-}
-
 function rand(a, b) { return a + Math.random() * (b - a); }
 
 /* ------------------------- pollen + butterflies --------------------------- */
