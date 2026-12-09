@@ -8,7 +8,12 @@
 //   velocityLimit 0.4, maxJumpSpeed 6.5, jumpMultiplier 1.1,
 //   minimumRaycastDistance 0.05, defaultSlideFactor 0.03,
 //   defaultPrecision 0.995, hand offsets (0,0,0), locomotionEnabledLayers = layer 0.
-//   Head sphere (Main Camera) radius 0.15; body capsule radius 0.15, height 0.5.
+//   Head sphere (Main Camera) radius 0.15, centre (0,0,0); body capsule on the
+//   "Capsule" child of Main Camera: radius 0.15, height 0.5, direction Y,
+//   centre offset (0,-0.24,-0.06) from the camera (Player.cs sets its world
+//   rotation to head yaw only each Update, so its axis stays vertical).
+//   Hand follower spheres (visual only, no colliders), scale 0.1, at
+//   left (0.111,-0.444,-0.013) / right (-0.063,-0.324,0.218) under Gorilla Rig.
 //   Rigidbody: mass 1, drag 0, angularDrag 0.05, useGravity, rotation frozen.
 // The prefab also carries minimumStickLength 0.01 / stickAssist 0.5 /
 // hand stick normals, but those fields do not exist in the shipped Player.cs,
@@ -122,6 +127,48 @@ export class PhysicsWorld {
         if (c.normal.y > 0.4) grounded = true;
       }
     }
+    if (body.capsule) {
+      // Vertical-axis capsule (axis stays Y: Player.cs forces yaw-only
+      // rotation on the body collider). Distance from the axis segment to
+      // the island surface, minimised by coarse sampling + golden refine.
+      const { centerOffset, halfHeight, radius } = body.capsule;
+      const cy = body.position.y + centerOffset.y;
+      const a = { x: body.position.x + centerOffset.x, y: cy - halfHeight, z: body.position.z + centerOffset.z };
+      const pointAt = (t) => ({
+        x: a.x,
+        y: a.y + 2 * halfHeight * t,
+        z: a.z,
+      });
+      const distAt = (t) => this.island.closestPoint(pointAt(t)).distance;
+      let bestT = 0;
+      let bestD = Infinity;
+      const N = 20;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const d = distAt(t);
+        if (d < bestD) { bestD = d; bestT = t; }
+      }
+      let lo = Math.max(0, bestT - 1 / N);
+      let hi = Math.min(1, bestT + 1 / N);
+      const gr = (Math.sqrt(5) - 1) / 2;
+      let x1 = hi - gr * (hi - lo);
+      let x2 = lo + gr * (hi - lo);
+      let f1 = distAt(x1);
+      let f2 = distAt(x2);
+      for (let i = 0; i < 24; i++) {
+        if (f1 > f2) { lo = x1; x1 = x2; f1 = f2; x2 = lo + gr * (hi - lo); f2 = distAt(x2); }
+        else { hi = x2; x2 = x1; f2 = f1; x1 = hi - gr * (hi - lo); f1 = distAt(x1); }
+      }
+      bestT = (lo + hi) / 2;
+      const c = this.island.closestPoint(pointAt(bestT));
+      if (c.distance < radius) {
+        const push = scale(c.normal, radius - c.distance);
+        body.position = add(body.position, push);
+        const vn = dot(body.velocity, c.normal);
+        if (vn < 0) body.velocity = sub(body.velocity, scale(c.normal, vn));
+        if (c.normal.y > 0.4) grounded = true;
+      }
+    }
     return grounded;
   }
 
@@ -153,6 +200,13 @@ export const GORILLA_DEFAULTS = Object.freeze({
   defaultSlideFactor: 0.03,
   defaultPrecision: 0.995,
   headRadius: 0.15,
+  bodyCapsuleRadius: 0.15,
+  bodyCapsuleHeight: 0.5,
+  // Capsule centre relative to the head/camera (prefab Capsule local position).
+  bodyCapsuleCenterOffset: { x: 0, y: -0.24, z: -0.06 },
+  // Hand follower local positions under Gorilla Rig (= GorillaPlayer origin).
+  leftHandFollowerOffset: { x: 0.111, y: -0.444, z: -0.013 },
+  rightHandFollowerOffset: { x: -0.063, y: -0.324, z: 0.218 },
   slipSingleHand: 0.001, // Player.cs: slipPercentage fallback for single hand
   gravity: 9.8,
   disableMovement: false,
@@ -191,9 +245,13 @@ export class GorillaLocomotion {
   _init(inputs) {
     const head = inputs.getHeadPosition() || v3(0, 1.6, 0);
     this.lastHeadPosition = clone(head);
-    this.lastLeftHandPosition = clone(inputs.getLeftHandPosition() || head);
-    this.lastRightHandPosition = clone(inputs.getRightHandPosition() || head);
-    this.lastPosition = clone(inputs.getPlayerPosition());
+    // Player.cs InitializeValues seeds last hand positions from the follower
+    // transforms; with tracked grips available those are the spawn equivalent
+    // in a floor-origin rig, otherwise fall back to the prefab offsets.
+    const playerPos = inputs.getPlayerPosition();
+    this.lastLeftHandPosition = clone(inputs.getLeftHandPosition() || add(playerPos, this.cfg.leftHandFollowerOffset));
+    this.lastRightHandPosition = clone(inputs.getRightHandPosition() || add(playerPos, this.cfg.rightHandFollowerOffset));
+    this.lastPosition = clone(playerPos);
     this.velocityHistory = Array.from({ length: this.cfg.velocityHistorySize }, () => v3());
     this.velocityIndex = 0;
     this.currentVelocity = v3();

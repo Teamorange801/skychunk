@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { VRButton } from "three/addons/webxr/VRButton.js";
-import { IslandCollider, PhysicsWorld, GorillaLocomotion } from "./physics.js";
+import { IslandCollider, PhysicsWorld, GorillaLocomotion, GORILLA_DEFAULTS } from "./physics.js";
 
 /* ------------------------- seeded randomness -------------------------- */
 // Fixed seed (mulberry32) so generated layout is identical on every load.
@@ -355,18 +355,31 @@ function syncRigFromBody() {
   playerVel.set(playerBody.velocity.x, playerBody.velocity.y, playerBody.velocity.z);
 }
 
-// Player collision spheres (radius 0.15, from the Gorilla Rig prefab):
-// feet, mid-body, and head (camera local offset in the rig).
-function refreshBodySpheres() {
+// Player colliders, data from the Gorilla Rig prefab:
+// - head sphere r0.15 at the camera (SphereCollider on Main Camera)
+// - body capsule r0.15 h0.5, centre offset from the camera (0,-0.24,-0.06)
+//   (Capsule child of Main Camera; axis vertical per Player.cs yaw forcing)
+// - feet support sphere at the rig floor: SkyChunk adaptation, because the
+//   prefab capsule is torso-mounted at the head and cannot support a
+//   floor-origin WebXR rig (Unity support comes from its XR floor offset).
+const _camQuat = new THREE.Quaternion();
+const _capsuleOff = new THREE.Vector3();
+function refreshBodyColliders() {
   const hx = camera.position.x;
   const hy = camera.position.y;
   const hz = camera.position.z;
-  const feetY = 0.15;
   playerBody.spheres = [
-    { offset: { x: 0, y: feetY, z: 0 }, radius: 0.15 },
-    { offset: { x: hx * 0.5, y: feetY + (hy - feetY) * 0.5, z: hz * 0.5 }, radius: 0.15 },
-    { offset: { x: hx, y: hy, z: hz }, radius: 0.15 },
+    { offset: { x: 0, y: 0.15, z: 0 }, radius: 0.15 },
+    { offset: { x: hx, y: hy, z: hz }, radius: GORILLA_DEFAULTS.headRadius },
   ];
+  camera.getWorldQuaternion(_camQuat);
+  const co = GORILLA_DEFAULTS.bodyCapsuleCenterOffset;
+  _capsuleOff.set(co.x, co.y, co.z).applyQuaternion(_camQuat);
+  playerBody.capsule = {
+    centerOffset: { x: hx + _capsuleOff.x, y: hy + _capsuleOff.y, z: hz + _capsuleOff.z },
+    halfHeight: GORILLA_DEFAULTS.bodyCapsuleHeight / 2 - GORILLA_DEFAULTS.bodyCapsuleRadius,
+    radius: GORILLA_DEFAULTS.bodyCapsuleRadius,
+  };
 }
 
 function updateGorillaLocomotion(dt) {
@@ -380,7 +393,7 @@ function updateGorillaLocomotion(dt) {
   playerVel.set(locomotion.velocity.x, locomotion.velocity.y, locomotion.velocity.z);
 
   syncBodyFromRig();
-  refreshBodySpheres();
+  refreshBodyColliders();
   grounded = physics.integrateBody(playerBody, dt);
   syncRigFromBody();
 
@@ -439,7 +452,7 @@ function updateDesktop(dt) {
   // Desktop fallback rides the same physics body (gravity + island collision).
   syncBodyFromRig();
   if (keys.has("Space") && grounded) playerBody.velocity.y = 4.6;
-  refreshBodySpheres();
+  refreshBodyColliders();
   grounded = physics.integrateBody(playerBody, dt);
   syncRigFromBody();
 }
