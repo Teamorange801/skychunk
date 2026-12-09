@@ -7,7 +7,7 @@ Source: https://github.com/Teamorange801/skychunk (hosted free via GitHub Pages)
 One floating chunk of grass in a big blue sky. No other land, no stores, no levels —
 just push the ground, swing your arms, and try not to fall off.
 
-- **Engine:** Three.js (WebXR) — `index.html`, `main.js`, `styles.css`
+- **Engine:** Three.js (WebXR) — `index.html`, `main.js`, `physics.js`, `styles.css`. Locomotion is a direct port of AnotherAxiom's GorillaLocomotion (`Player.cs`) on a small custom physics engine (island colliders, swept-sphere casts, rigidbody integration) in `physics.js`.
 - **Locomotion:** Gorilla Tag-style arm swinging (planted-hand pushing). No thumbstick walking.
 
 ## Run it

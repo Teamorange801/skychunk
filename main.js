@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { VRButton } from "three/addons/webxr/VRButton.js";
+import { IslandCollider, PhysicsWorld, GorillaLocomotion } from "./physics.js";
 
 /* ------------------------- seeded randomness -------------------------- */
 // Fixed seed (mulberry32) so generated layout is identical on every load.
@@ -280,21 +281,35 @@ for (let i = 0; i < 2; i++) {
 
   const state = {
     grip,
-    prevRigPos: null,
-    hapticCooldown: 0,
     squeezing: false,
   };
   grip.addEventListener("connected", (e) => {
     state.handedness = e.data?.handedness;
     grip.userData.inputSource = e.data;
   });
-  grip.addEventListener("disconnected", () => { state.prevRigPos = null; state.squeezing = false; });
+  grip.addEventListener("disconnected", () => { state.squeezing = false; });
   controllers.push(state);
 }
 
-/* ------------------------ Gorilla Tag locomotion -------------------------- */
+/* ------------------------ GorillaLocomotion port -------------------------- */
+// Direct port of AnotherAxiom's Player.cs (see physics.js for the package
+// values). The island collider + rigidbody integration live in physics.js.
+
+const islandCollider = new IslandCollider({
+  topRadius: TOP_RADIUS,
+  dirtBottomRadius: 7.6,
+  dirtBottomY: DIRT_BOTTOM_Y,
+  tipY: TIP_Y,
+});
+const physics = new PhysicsWorld(islandCollider);
+const locomotion = new GorillaLocomotion(islandCollider);
 
 const playerVel = new THREE.Vector3();
+const playerBody = {
+  position: { x: 0, y: 0, z: 3 },
+  velocity: { x: 0, y: 0, z: 0 },
+  spheres: [],
+};
 let grounded = true;
 let respawnCooldown = 0;
 const squeezeState = [false, false];
@@ -306,139 +321,68 @@ for (let i = 0; i < 2; i++) {
   rig.add(c);
 }
 
-function surfaceContact(worldPos) {
-  const radial = Math.hypot(worldPos.x, worldPos.z);
-  // Grass top
-  if (worldPos.y <= 0.24 && worldPos.y >= -0.45 && radial <= TOP_RADIUS + 0.15) {
-    return { normal: new THREE.Vector3(0, 1, 0), kind: "top" };
-  }
-  // Dirt side / rocky cone
-  if (worldPos.y < 0.22 && worldPos.y > TIP_Y && radial > 0.01) {
-    const surfaceR = radiusAtY(worldPos.y);
-    if (Math.abs(radial - surfaceR) < 0.42) {
-      const normal = new THREE.Vector3(worldPos.x / radial, worldPos.y < DIRT_BOTTOM_Y ? 0.45 : 0, worldPos.z / radial).normalize();
-      return { normal, kind: "side" };
-    }
-  }
-  return null;
+const _handWorld = new THREE.Vector3();
+function gripWorld(state) {
+  if (!state) return null;
+  state.grip.getWorldPosition(_handWorld);
+  // Ignore lost tracking (controllers sometimes report the origin).
+  if (_handWorld.lengthSq() < 0.0001) return null;
+  return { x: _handWorld.x, y: _handWorld.y, z: _handWorld.z };
 }
 
-function pulseHaptic(index, strength) {
-  const input = controllers[index]?.grip?.userData?.inputSource;
-  const act = input?.gamepad?.hapticActuator;
-  if (act?.pulse) {
-    try { act.pulse(Math.min(1, strength), 35); } catch { /* some runtimes throw */ }
-  }
+const locomotionInputs = {
+  getPlayerPosition: () => ({ x: rig.position.x, y: rig.position.y, z: rig.position.z }),
+  setPlayerPosition: (p) => { rig.position.set(p.x, p.y, p.z); },
+  getHeadPosition: () => {
+    camera.getWorldPosition(_handWorld);
+    return { x: _handWorld.x, y: _handWorld.y, z: _handWorld.z };
+  },
+  getLeftHandPosition: () => gripWorld(controllers.find((c) => c.handedness === "left") ?? controllers[0]),
+  getRightHandPosition: () => gripWorld(controllers.find((c) => c.handedness === "right") ?? controllers[1]),
+};
+
+function syncBodyFromRig() {
+  playerBody.position.x = rig.position.x;
+  playerBody.position.y = rig.position.y;
+  playerBody.position.z = rig.position.z;
+  playerBody.velocity.x = playerVel.x;
+  playerBody.velocity.y = playerVel.y;
+  playerBody.velocity.z = playerVel.z;
 }
 
-const _world = new THREE.Vector3();
-const _rig = new THREE.Vector3();
+function syncRigFromBody() {
+  rig.position.set(playerBody.position.x, playerBody.position.y, playerBody.position.z);
+  playerVel.set(playerBody.velocity.x, playerBody.velocity.y, playerBody.velocity.z);
+}
+
+// Player collision spheres (radius 0.15, from the Gorilla Rig prefab):
+// feet, mid-body, and head (camera local offset in the rig).
+function refreshBodySpheres() {
+  const hx = camera.position.x;
+  const hy = camera.position.y;
+  const hz = camera.position.z;
+  const feetY = 0.15;
+  playerBody.spheres = [
+    { offset: { x: 0, y: feetY, z: 0 }, radius: 0.15 },
+    { offset: { x: hx * 0.5, y: feetY + (hy - feetY) * 0.5, z: hz * 0.5 }, radius: 0.15 },
+    { offset: { x: hx, y: hy, z: hz }, radius: 0.15 },
+  ];
+}
 
 function updateGorillaLocomotion(dt) {
   if (dt <= 0) return;
-  rig.updateMatrixWorld(true);
 
-  let totalHandDelta = new THREE.Vector3();
-  let airSwing = new THREE.Vector3();
-  let airSwingHands = 0;
-  let strongestUp = 0;
-  let strongestForward = new THREE.Vector3();
-  let contact = false;
+  // Rigidbody velocity persists between physics steps and locomotion writes.
+  locomotion.velocity.x = playerVel.x;
+  locomotion.velocity.y = playerVel.y;
+  locomotion.velocity.z = playerVel.z;
+  locomotion.update(dt, locomotionInputs);
+  playerVel.set(locomotion.velocity.x, locomotion.velocity.y, locomotion.velocity.z);
 
-  for (let i = 0; i < controllers.length; i++) {
-    const hand = controllers[i];
-    hand.grip.getWorldPosition(_world);
-    // Ignore lost tracking (controllers sometimes report the origin).
-    if (_world.lengthSq() < 0.0001) { hand.prevRigPos = null; continue; }
-
-    _rig.copy(_world);
-    rig.worldToLocal(_rig);
-
-    if (!hand.prevRigPos) {
-      hand.prevRigPos = _rig.clone();
-      continue;
-    }
-
-    const delta = _rig.clone().sub(hand.prevRigPos); // movement in rig space
-    hand.prevRigPos.copy(_rig);
-    if (delta.length() > 0.45) continue; // tracking glitch guard
-
-    const handVel = delta.clone().divideScalar(dt);
-    const hit = surfaceContact(_world);
-    const speed = handVel.length();
-
-    if (hit && speed > 0.25) {
-      // Planted hand: the world moves opposite the hand in rig space.
-      // Push down on grass -> body rises. Pull down a wall -> body climbs.
-      // Swing a planted hand backwards -> body runs forwards.
-      totalHandDelta.addScaledVector(delta, -0.88);
-      contact = true;
-
-      const intoSurface = -handVel.dot(hit.normal);
-      if (intoSurface > 0.4) {
-        strongestUp = Math.max(strongestUp, -handVel.y);
-        strongestForward.lerp(new THREE.Vector3(-handVel.x, 0, -handVel.z), 0.5);
-        hand.hapticCooldown -= dt;
-        if (hand.hapticCooldown <= 0 && intoSurface > 1.1) {
-          pulseHaptic(i, 0.25 + intoSurface * 0.12);
-          hand.hapticCooldown = 0.18;
-        }
-      }
-    } else if (!hit && handVel.y < -1.4 && _rig.y < 1.35) {
-      // Air-swing assist: fast downward arm swings still scoot you along,
-      // like pumping your arms mid-run. Deliberately weaker than pushing.
-      airSwing.add(new THREE.Vector3(-handVel.x, 0, -handVel.z));
-      airSwingHands++;
-    }
-  }
-
-  if (airSwingHands > 0) {
-    airSwing.divideScalar(airSwingHands);
-    const target = airSwing.multiplyScalar(0.32);
-    playerVel.x += (target.x - playerVel.x) * Math.min(1, dt * 5);
-    playerVel.z += (target.z - playerVel.z) * Math.min(1, dt * 5);
-  }
-
-  // Direct planted-hand movement (climbing + running while in contact)
-  if (totalHandDelta.lengthSq() > 0) {
-    rig.position.add(totalHandDelta);
-  }
-
-  // Launch velocity when you shove off hard — lets jumps actually leave the ground.
-  if (strongestUp > 1.2) {
-    playerVel.y = Math.max(playerVel.y, strongestUp * 0.42);
-    playerVel.x += (strongestForward.x * 0.4 - playerVel.x) * 0.25;
-    playerVel.z += (strongestForward.z * 0.4 - playerVel.z) * 0.25;
-  }
-
-  // Gravity + ballistic motion
-  playerVel.y -= 11.5 * dt;
-  playerVel.y = Math.max(playerVel.y, -14);
-  rig.position.addScaledVector(playerVel, dt);
-
-  // While a hand is planted, bleed off fall speed so climbing feels sticky.
-  if (contact && playerVel.y < 0) playerVel.y *= Math.pow(0.02, dt);
-
-  // Land on the grass top (= feet height, since the rig origin sits at the floor)
-  const feetRadial = Math.hypot(rig.position.x, rig.position.z);
-  grounded = feetRadial <= TOP_RADIUS && rig.position.y <= 0.001;
-  if (feetRadial <= TOP_RADIUS && rig.position.y < 0) {
-    rig.position.y = 0;
-    if (playerVel.y < 0) playerVel.y = 0;
-    grounded = true;
-  }
-
-  // Keep your head/camera out of the dirt while climbing the side
-  camera.getWorldPosition(_world);
-  const camRadial = Math.hypot(_world.x, _world.z);
-  if (_world.y < 0.05 && camRadial > 0.001) {
-    const allowed = radiusAtY(_world.y) + 0.3;
-    if (camRadial < allowed) {
-      const push = allowed - camRadial;
-      rig.position.x += (_world.x / camRadial) * push;
-      rig.position.z += (_world.z / camRadial) * push;
-    }
-  }
+  syncBodyFromRig();
+  refreshBodySpheres();
+  grounded = physics.integrateBody(playerBody, dt);
+  syncRigFromBody();
 
   // Double-squeeze respawn (with debounce)
   respawnCooldown -= dt;
@@ -492,32 +436,12 @@ function updateDesktop(dt) {
   rig.position.x += wish.x * speed * dt;
   rig.position.z += wish.z * speed * dt;
 
-  playerVel.y -= 11.5 * dt;
-  rig.position.y += playerVel.y * dt;
-  const feetRadial = Math.hypot(rig.position.x, rig.position.z);
-  grounded = feetRadial <= TOP_RADIUS && rig.position.y <= 0.001;
-  if (feetRadial <= TOP_RADIUS && rig.position.y < 0) {
-    rig.position.y = 0;
-    if (playerVel.y < 0) playerVel.y = 0;
-    grounded = true;
-  }
-  if ((keys.has("Space")) && grounded) {
-    playerVel.y = 4.6;
-    rig.position.y += 0.02;
-    grounded = false;
-  }
-
-  // Desktop head-vs-dirt nudge (same idea as VR climbing)
-  camera.getWorldPosition(_world);
-  const camRadial = Math.hypot(_world.x, _world.z);
-  if (_world.y < 0.05 && camRadial > 0.001) {
-    const allowed = radiusAtY(_world.y) + 0.3;
-    if (camRadial < allowed) {
-      const push = allowed - camRadial;
-      rig.position.x += (_world.x / camRadial) * push;
-      rig.position.z += (_world.z / camRadial) * push;
-    }
-  }
+  // Desktop fallback rides the same physics body (gravity + island collision).
+  syncBodyFromRig();
+  if (keys.has("Space") && grounded) playerBody.velocity.y = 4.6;
+  refreshBodySpheres();
+  grounded = physics.integrateBody(playerBody, dt);
+  syncRigFromBody();
 }
 
 /* --------------------------------- respawn -------------------------------- */
@@ -526,7 +450,7 @@ function resetPlayer() {
   rig.position.set(0, 0, 3);
   playerVel.set(0, 0, 0);
   yaw = 0; pitch = 0;
-  for (const h of controllers) h.prevRigPos = null;
+  locomotion.requestInit();
 }
 
 resetBtn.addEventListener("click", resetPlayer);
@@ -536,13 +460,13 @@ resetBtn.addEventListener("click", resetPlayer);
 renderer.xr.addEventListener("sessionstart", () => {
   camera.position.set(0, 0, 0);
   camera.rotation.set(0, 0, 0);
-  for (const h of controllers) h.prevRigPos = null;
+  locomotion.requestInit();
   statusEl.textContent = "You are in VR — swing your arms to run!";
 });
 renderer.xr.addEventListener("sessionend", () => {
   camera.position.set(0, 1.6, 0);
   camera.rotation.set(pitch, yaw, 0, "YXZ");
-  for (const h of controllers) h.prevRigPos = null;
+  locomotion.requestInit();
   statusEl.textContent = pointerLocked ? "Desktop mode" : "Click the scene, then WASD + mouse to explore.";
 });
 
