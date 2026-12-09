@@ -1,5 +1,9 @@
 # 🌿 SkyChunk — a tiny WebXR gorilla-tag world
 
+**▶ Play it now (HTTPS, works in a headset browser): https://teamorange801.github.io/skychunk/**
+
+Source: https://github.com/Teamorange801/skychunk (hosted free via GitHub Pages)
+
 One floating chunk of grass in a big blue sky. No other land, no stores, no levels —
 just push the ground, swing your arms, and try not to fall off.
 
