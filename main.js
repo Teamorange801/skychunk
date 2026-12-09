@@ -2,6 +2,22 @@ import * as THREE from "three";
 import { VRButton } from "three/addons/webxr/VRButton.js";
 import { CalmMusic } from "./audio.js";
 
+/* ------------------------- seeded randomness -------------------------- */
+// Fixed seed (mulberry32) so generated layout is identical on every load.
+const SEED = 123456789;
+function mulberry32(seed) {
+  let state = seed >>> 0;
+  return function () {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rng = mulberry32(SEED);
+function rand(a, b) { return a + rng() * (b - a); }
+
 /* ---------------------------------- setup --------------------------------- */
 
 const statusEl = document.querySelector("#status");
@@ -129,10 +145,10 @@ island.add(grassTop);
 // Slightly darker / lighter grass patches
 const patchColors = [0x57ad55, 0x72c75f, 0x4da84f, 0x7fce6a];
 for (let i = 0; i < 30; i++) {
-  const r = Math.random() * 9.4;
-  const a = Math.random() * Math.PI * 2;
+  const r = rng() * 9.4;
+  const a = rng() * Math.PI * 2;
   const patch = new THREE.Mesh(
-    new THREE.CircleGeometry(0.6 + Math.random() * 1.7, 20),
+    new THREE.CircleGeometry(0.6 + rng() * 1.7, 20),
     new THREE.MeshStandardMaterial({
       color: patchColors[i % patchColors.length],
       roughness: 1,
@@ -142,7 +158,7 @@ for (let i = 0; i < 30; i++) {
   );
   patch.rotation.x = -Math.PI / 2;
   patch.position.set(Math.cos(a) * r, 0.008 + i * 0.0004, Math.sin(a) * r);
-  patch.scale.y = 0.55 + Math.random() * 0.7;
+  patch.scale.y = 0.55 + rng() * 0.7;
   patch.receiveShadow = false;
   island.add(patch);
 }
@@ -173,8 +189,6 @@ for (const [y, color] of [[-0.9, 0x754b2c], [-1.9, 0x9b6b40], [-2.7, 0x6e4527]])
   island.add(ring);
 }
 
-function rand(a, b) { return a + Math.random() * (b - a); }
-
 /* ------------------------- pollen + butterflies --------------------------- */
 
 let pollen, pollenVel;
@@ -183,8 +197,8 @@ let pollen, pollenVel;
   const pos = new Float32Array(count * 3);
   pollenVel = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
-    const r = Math.sqrt(Math.random()) * 13;
-    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(rng()) * 13;
+    const a = rng() * Math.PI * 2;
     pos[i * 3] = Math.cos(a) * r;
     pos[i * 3 + 1] = rand(0.2, 3.2);
     pos[i * 3 + 2] = Math.sin(a) * r;
