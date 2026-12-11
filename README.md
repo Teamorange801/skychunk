@@ -43,6 +43,16 @@ Click the scene for mouse-look, then `WASD` to move, `Space` to jump, `Shift` to
   on desktop). Falling far below the chunk also respawns you.
 - Controllers give a small haptic pulse when you push off a surface.
 
+## Aura RNG (separate game)
+
+A second, simple game in the same style — [`rng.html`](rng.html): roll auras on
+mobile or PC (big tap-friendly ROLL button, `Space`/`R` on desktop, auto-roll
+toggle). The only aura so far is **Common (1 in 2)** wrapped in white mist;
+every finished roll gives Common. Rolls and aura counts save in your browser
+(`localStorage`). Rarities live in the `AURAS` table at the top of `rng.js` —
+add future auras there. Open it via the **Play Aura RNG** button on the
+SkyChunk panel, or directly at `./rng.html`.
+
 ## Extras
 
 - Add `?view` to the URL (e.g. `http://localhost:8000/?view`) for a postcard view

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Aura RNG — Roll your aura</title>
+  <meta name="description" content="A mobile and PC aura RNG game. Roll for Common (1 in 2) wrapped in white mist — the first aura." />
+  <link rel="stylesheet" href="./rng.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header class="topbar">
+      <a class="back-link" href="./index.html">← SkyChunk</a>
+      <p class="eyebrow">MOBILE • PC • RNG</p>
+    </header>
+
+    <section class="stage panel-flat" aria-label="Aura stage">
+      <div class="sky-stars" aria-hidden="true"></div>
+
+      <div class="aura-plate" aria-live="polite">
+        <p class="aura-rarity" id="auraRarity">1 IN 2</p>
+        <h1 class="aura-name" id="auraName">COMMON</h1>
+        <p class="aura-sub" id="auraSub">Roll to reveal your aura</p>
+      </div>
+
+      <div class="character-wrap" id="characterWrap">
+        <!-- White mist aura (Common) -->
+        <div class="mist mist-equipped" id="mist" aria-hidden="true">
+          <span class="puff puff-1"></span>
+          <span class="puff puff-2"></span>
+          <span class="puff puff-3"></span>
+          <span class="puff puff-4"></span>
+          <span class="puff puff-5"></span>
+          <span class="fog"></span>
+        </div>
+
+        <svg class="character" viewBox="0 0 220 240" role="img" aria-label="Your character wrapped in white mist">
+          <ellipse cx="110" cy="222" rx="58" ry="10" fill="rgba(10,16,40,.35)" />
+          <path d="M110 34c34 0 56 26 56 62v84c0 18-12 30-28 30h-56c-16 0-28-12-28-30V96c0-36 22-62 56-62z" fill="#2b3350" />
+          <path d="M110 34c34 0 56 26 56 62v10H54V96c0-36 22-62 56-62z" fill="#39466b" />
+          <ellipse cx="88" cy="122" rx="9" ry="13" fill="#fff" />
+          <ellipse cx="132" cy="122" rx="9" ry="13" fill="#fff" />
+          <circle cx="90" cy="126" r="4" fill="#141a2e" />
+          <circle cx="130" cy="126" r="4" fill="#141a2e" />
+          <path d="M98 150c7 6 17 6 24 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" />
+          <ellipse cx="70" cy="142" rx="10" ry="6" fill="#ff9db0" opacity=".8" />
+          <ellipse cx="150" cy="142" rx="10" ry="6" fill="#ff9db0" opacity=".8" />
+          <path d="M54 118c-14 10-20 26-16 44 2 10 12 14 20 8 7-5 6-16 2-26" fill="#2b3350" />
+          <path d="M166 118c14 10 20 26 16 44-2 10-12 14-20 8-7-5-6-16-2-26" fill="#2b3350" />
+          <circle cx="110" cy="42" r="7" fill="#fff" opacity=".9" />
+        </svg>
+
+        <div class="particles" id="particles" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="panel controls" aria-label="Roll controls">
+      <button id="rollBtn" class="roll-btn" type="button">🎲 ROLL</button>
+      <p class="hint">Tap ROLL or press <kbd>Space</kbd> / <kbd>R</kbd></p>
+
+      <div class="toggles">
+        <label class="toggle">
+          <input type="checkbox" id="autoToggle" />
+          <span>Auto-roll</span>
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="equipToggle" checked />
+          <span>Equip Common mist</span>
+        </label>
+        <button id="soundBtn" class="small-btn" type="button" aria-pressed="true">🔊 Sound on</button>
+      </div>
+
+      <div class="stats" aria-label="Your stats">
+        <div class="stat">
+          <span class="stat-value" id="statRolls">0</span>
+          <span class="stat-label">Total rolls</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="statCommon">0</span>
+          <span class="stat-label">Common found</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="statStreak">0</span>
+          <span class="stat-label">Roll streak</span>
+        </div>
+      </div>
+
+      <details open>
+        <summary>Your auras</summary>
+        <ul class="collection">
+          <li class="aura-card" id="commonCard">
+            <span class="swatch swatch-common" aria-hidden="true"></span>
+            <span class="aura-card-text">
+              <strong>Common</strong>
+              <small>1 in 2 • White mist</small>
+            </span>
+            <span class="aura-count" id="commonCount">×0</span>
+          </li>
+        </ul>
+        <p class="coming-soon">Common is the only aura for now — more auras will be added later.</p>
+      </details>
+
+      <div class="row-between">
+        <p id="status" class="status" role="status">Press ROLL to try your luck!</p>
+        <button id="resetBtn" class="small-btn danger" type="button">Reset save</button>
+      </div>
+    </section>
+
+    <p class="credit">Aura RNG — a separate game in the SkyChunk project.</p>
+  </main>
+
+  <script src="./rng.js" defer></script>
+</body>
+</html>
