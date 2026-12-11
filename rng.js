@@ -19,6 +19,10 @@ const SAVE_KEY = "aura-rng-save-v1";
 const ROLL_MS = 900;
 
 const els = {
+  stage: document.getElementById("stage"),
+  ambient: document.getElementById("ambient"),
+  shockwave: document.getElementById("shockwave"),
+  mistFront: document.getElementById("mistFront"),
   rollBtn: document.getElementById("rollBtn"),
   autoToggle: document.getElementById("autoToggle"),
   equipToggle: document.getElementById("equipToggle"),
@@ -76,6 +80,8 @@ function renderStats() {
 function applyEquip() {
   const equipped = els.equipToggle.checked && save.common > 0;
   els.mist.classList.toggle("mist-equipped", equipped || rolling);
+  if (els.mistFront) els.mistFront.classList.toggle("mist-equipped", equipped || rolling);
+  if (els.stage) els.stage.classList.toggle("aura-on", equipped || rolling);
   els.characterWrap.classList.toggle("bobbing", equipped);
 }
 
@@ -99,17 +105,44 @@ function playPop() {
 
 function burstParticles() {
   els.particles.innerHTML = "";
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 26; i++) {
     const p = document.createElement("span");
     p.className = "particle";
-    const angle = (i / 18) * Math.PI * 2;
-    const dist = 70 + Math.random() * 70;
+    const angle = (i / 26) * Math.PI * 2;
+    const dist = 80 + Math.random() * 110;
+    const size = 6 + Math.random() * 8;
+    p.style.width = size + "px";
+    p.style.height = size + "px";
     p.style.setProperty("--dx", Math.cos(angle) * dist + "px");
-    p.style.setProperty("--dy", Math.sin(angle) * dist - 40 + "px");
-    p.style.animationDelay = Math.random() * 0.08 + "s";
+    p.style.setProperty("--dy", Math.sin(angle) * dist - 50 + "px");
+    p.style.animationDelay = Math.random() * 0.1 + "s";
     els.particles.appendChild(p);
   }
-  window.setTimeout(() => { els.particles.innerHTML = ""; }, 1100);
+  window.setTimeout(() => { els.particles.innerHTML = ""; }, 1300);
+  if (els.shockwave) {
+    els.shockwave.classList.remove("go");
+    void els.shockwave.offsetWidth; // restart the animation
+    els.shockwave.classList.add("go");
+  }
+}
+
+// Ambient dust motes drifting up through the stage light.
+function spawnAmbientMotes() {
+  if (!els.ambient || !els.ambient.appendChild) return;
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) return;
+  for (let i = 0; i < 24; i++) {
+    const m = document.createElement("span");
+    m.className = "mote";
+    const size = 3 + Math.random() * 6;
+    m.style.width = size + "px";
+    m.style.height = size + "px";
+    m.style.left = Math.random() * 96 + "%";
+    m.style.setProperty("--sway", (Math.random() * 44 - 22) + "px");
+    m.style.animationDuration = 7 + Math.random() * 8 + "s";
+    m.style.animationDelay = -Math.random() * 12 + "s";
+    els.ambient.appendChild(m);
+  }
 }
 
 function roll() {
@@ -118,6 +151,8 @@ function roll() {
   els.rollBtn.disabled = true;
   els.rollBtn.textContent = "ROLLING…";
   els.mist.classList.add("rolling");
+  if (els.mistFront) els.mistFront.classList.add("rolling");
+  if (els.stage) els.stage.classList.add("rolling");
   els.auraName.classList.add("rolling");
   els.auraName.classList.remove("revealed");
   els.auraSub.textContent = "Rolling your luck…";
@@ -125,7 +160,7 @@ function roll() {
   // Slot-machine flicker: cycle odds numbers, then settle on the result.
   const flicker = window.setInterval(() => {
     const n = 1 + Math.floor(Math.random() * 24);
-    els.auraRarity.textContent = "1 IN " + n;
+    els.auraRarity.textContent = "✦ 1 IN " + n + " ✦";
     els.auraName.textContent = "???";
   }, 60);
 
@@ -140,12 +175,14 @@ function roll() {
     renderStats();
 
     els.auraName.textContent = aura.name.toUpperCase();
-    els.auraRarity.textContent = aura.chanceText;
+    els.auraRarity.textContent = "✦ " + aura.chanceText + " ✦";
     els.auraSub.textContent = "White mist wraps around you!";
     els.status.textContent = "You rolled " + aura.name + " (" + aura.chanceText.toLowerCase() + ")!";
     els.auraName.classList.remove("rolling");
     els.auraName.classList.add("revealed");
     els.mist.classList.remove("rolling");
+    if (els.mistFront) els.mistFront.classList.remove("rolling");
+    if (els.stage) els.stage.classList.remove("rolling");
 
     // First-ever Common auto-equips so the player sees the mist.
     if (save.common === 1) els.equipToggle.checked = true;
@@ -179,7 +216,7 @@ els.resetBtn.addEventListener("click", () => {
   persist();
   renderStats();
   els.auraName.textContent = "COMMON";
-  els.auraRarity.textContent = COMMON.chanceText;
+  els.auraRarity.textContent = "✦ " + COMMON.chanceText + " ✦";
   els.auraSub.textContent = "Roll to reveal your aura";
   els.status.textContent = "Save reset. Press ROLL to try your luck!";
   applyEquip();
@@ -194,6 +231,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // Initial state: show Common as a preview, mist appears once equipped/rolled.
+spawnAmbientMotes();
 renderStats();
 applyEquip();
 if (save.common > 0) {
