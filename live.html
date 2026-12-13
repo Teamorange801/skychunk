@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Gift Storm — TikTok LIVE gift game</title>
+  <meta name="description" content="A TikTok LIVE overlay game: every gift powers the hero. Bigger gifts mean more aura rolls, luckier rolls, and bigger effects." />
+  <link rel="stylesheet" href="./live.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header class="topbar">
+      <a class="back-link" href="./index.html">← SkyChunk</a>
+      <p class="eyebrow">TIKTOK LIVE • GIFT GAME • 9:16 OVERLAY</p>
+    </header>
+
+    <!-- ======================== Stream stage (9:16) ======================== -->
+    <section class="stage" id="stage" aria-label="Gift Storm stage">
+      <canvas id="fx" aria-hidden="true"></canvas>
+      <div class="stage-vignette" aria-hidden="true"></div>
+
+      <div class="hud-top">
+        <span class="live-pill"><span class="live-dot"></span> LIVE</span>
+        <span class="hud-chip" title="Viewers">👀 <span id="viewerCount">—</span></span>
+        <span class="hud-chip" title="Likes this stream">❤️ <span id="likeCount">0</span></span>
+        <span class="hud-chip hud-diamonds" title="Total gift diamonds this session">💎 <span id="diamondCount">0</span></span>
+      </div>
+
+      <h1 class="game-title">🎁 GIFT STORM</h1>
+      <p class="game-sub">Every gift powers the hero —<br />bigger gift = more rolls + luckier rolls!</p>
+
+      <div class="power-area">
+        <div class="power-head">
+          <span id="heroLevel">LV 1</span>
+          <span class="power-label">HERO POWER</span>
+          <span id="powerNext">0 💎 to LV 2</span>
+        </div>
+        <div class="power-bar"><div class="power-fill" id="powerFill"></div></div>
+      </div>
+
+      <div class="hero-wrap" id="heroWrap">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero" id="hero" role="img" aria-label="SkyChunk hero powered by gifts">🦍</div>
+        <div class="hero-nameplate">SKYCHUNK HERO</div>
+      </div>
+
+      <!-- Aura reveal card -->
+      <div class="reveal-card" id="revealCard" aria-live="polite">
+        <p class="reveal-tier" id="revealTier">GIFT!</p>
+        <p class="reveal-aura" id="revealAura">COMMON</p>
+        <p class="reveal-odds" id="revealOdds">1 in 2</p>
+        <p class="reveal-from" id="revealFrom"></p>
+        <p class="reveal-detail" id="revealDetail"></p>
+      </div>
+
+      <!-- Live gift banner (includes streak-in-progress updates) -->
+      <div class="gift-banner" id="giftBanner">
+        <span class="gift-banner-icon" id="giftBannerIcon">🎁</span>
+        <span class="gift-banner-text" id="giftBannerText">Waiting for the first gift…</span>
+        <span class="gift-banner-meta" id="giftBannerMeta">🌹×1 = 1 roll</span>
+      </div>
+
+      <div class="bottom-row">
+        <section class="leaderboard" aria-label="Top gifters">
+          <h2>🏆 TOP GIFTERS</h2>
+          <ol id="leaderboard"><li class="empty">No gifts yet — be the first!</li></ol>
+        </section>
+        <ul class="feed" id="feed" aria-label="Live feed"></ul>
+      </div>
+
+      <p class="gift-menu">
+        🌹 1💎 = 1 roll · 10💎 = pop · 100💎 = EPIC storm · 1,000💎 = guaranteed EPIC+ ·
+        10,000💎+ = guaranteed LEGENDARY · ❤️×100 likes = bonus roll · follow = 1 roll
+      </p>
+    </section>
+
+    <!-- ================= Setup / rehearsal panel (hidden in overlay) ================= -->
+    <section class="panel setup" id="setupPanel" aria-label="Setup and rehearsal controls">
+      <div class="status-row">
+        <p class="status-line"><span class="dot" id="bridgeDot"></span> Bridge: <strong id="bridgeStatus">demo mode (no bridge)</strong></p>
+        <p class="status-line"><span class="dot" id="tiktokDot"></span> TikTok: <strong id="tiktokStatus">not connected</strong></p>
+      </div>
+      <p id="status" class="status" role="status">
+        Rehearse with the simulator below. For real gifts, run <code>gift-bridge</code> on this PC
+        (see <a href="./docs/tiktok-live.md">docs/tiktok-live.md</a>), then connect your @username here.
+      </p>
+
+      <form class="connect-form" id="connectForm">
+        <label class="visually-hidden" for="usernameInput">Your TikTok username</label>
+        <input id="usernameInput" type="text" inputmode="text" autocomplete="off"
+               placeholder="@your_username" aria-describedby="connectHint" />
+        <button id="connectBtn" class="primary-btn" type="submit">Connect TikTok LIVE</button>
+        <button id="disconnectBtn" class="small-btn" type="button">Disconnect</button>
+      </form>
+      <p class="hint" id="connectHint">
+        Tip: add <code>?overlay=1</code> to the URL for the clean 9:16 stream view
+        (that is the version to use as a Browser Source / window capture while live).
+      </p>
+
+      <details open>
+        <summary>🎁 Rehearsal simulator — pretend gifts</summary>
+        <div class="sim-grid" id="simGrid">
+          <button type="button" class="sim-btn" data-sim="rose">🌹 Rose<br /><small>1 💎 · 1 roll</small></button>
+          <button type="button" class="sim-btn" data-sim="tiktok">🎵 TikTok<br /><small>5 💎 · 2 rolls</small></button>
+          <button type="button" class="sim-btn" data-sim="heart">💖 Heart<br /><small>25 💎 · 3 rolls</small></button>
+          <button type="button" class="sim-btn" data-sim="gem">💎 Gem<br /><small>100 💎 · EPIC storm</small></button>
+          <button type="button" class="sim-btn" data-sim="galaxy">🌌 Galaxy<br /><small>1,000 💎 · guaranteed EPIC+</small></button>
+          <button type="button" class="sim-btn" data-sim="lion">🦁 Lion<br /><small>29,999 💎 · LEGENDARY</small></button>
+        </div>
+        <div class="sim-row">
+          <button type="button" class="small-btn" id="simLikeBtn">❤️ Simulate +100 likes</button>
+          <button type="button" class="small-btn" id="simFollowBtn">➕ Simulate a follow</button>
+          <label class="toggle">
+            <input type="checkbox" id="rushToggle" />
+            <span>🔁 Auto gift rush</span>
+          </label>
+          <button type="button" class="small-btn" id="soundBtn" aria-pressed="true">🔊 Sound on</button>
+        </div>
+        <div class="stats" aria-label="Session stats">
+          <div class="stat"><span class="stat-value" id="statGifts">0</span><span class="stat-label">Gifts</span></div>
+          <div class="stat"><span class="stat-value" id="statRolls">0</span><span class="stat-label">Aura rolls</span></div>
+          <div class="stat"><span class="stat-value" id="statBest">—</span><span class="stat-label">Best aura</span></div>
+        </div>
+      </details>
+
+      <div class="row-between">
+        <p class="status" id="saveStatus">Session saves in this browser only.</p>
+        <button id="resetBtn" class="small-btn danger" type="button">Reset session</button>
+      </div>
+    </section>
+
+    <p class="credit">Gift Storm — a TikTok LIVE overlay for SkyChunk. Real gifts need the local bridge; this page alone cannot hear TikTok.</p>
+  </main>
+
+  <script src="./live.js" defer></script>
+</body>
+</html>

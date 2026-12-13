@@ -53,6 +53,22 @@ every finished roll gives Common. Rolls and aura counts save in your browser
 add future auras there. Open it via the **Play Aura RNG** button on the
 SkyChunk panel, or directly at `./rng.html`.
 
+## TikTok LIVE gift game (Gift Storm)
+
+A 9:16 stream overlay — [`live.html`](live.html): viewers' TikTok gifts power
+the hero. The pricier the gift (in diamonds), the more aura rolls it buys,
+the luckier each roll, and the bigger the on-screen effect — 1,000💎+
+guarantees an Epic-or-better aura, 10,000💎+ guarantees Legendary. 100 likes
+or a follow each earn a bonus roll.
+
+A browser page alone can't hear TikTok, so real gifts run through a small
+local Node bridge (`gift-bridge/`): it joins your public LIVE room by
+@username with the unofficial `tiktok-live-connector` and forwards
+gifts/likes/follows to the game. The hosted page includes a rehearsal
+simulator so you can practise without going live. Full setup, rules,
+LIVE Studio/OBS capture steps and honest limitations:
+[`docs/tiktok-live.md`](docs/tiktok-live.md).
+
 ## Extras
 
 - Add `?view` to the URL (e.g. `http://localhost:8000/?view`) for a postcard view

@@ -1,0 +1,18 @@
+{
+  "name": "skychunk-gift-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local bridge: forwards TikTok LIVE events (gifts, likes, follows, chat) to the Gift Storm game in the browser. Unofficial; see ../docs/tiktok-live.md.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check server.mjs"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.1",
+    "tiktok-live-connector": "^2.6.0"
+  }
+}
