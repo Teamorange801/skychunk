@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Local bridge: forwards TikTok LIVE events (gifts, likes, follows, chat) to the Gift Storm game in the browser. Unofficial; see ../docs/tiktok-live.md.",
+  "description": "Local bridge: forwards TikTok LIVE events (gifts, likes, follows, chat) to the game in the browser. Unofficial; see ../docs/tiktok-live.md.",
   "engines": {
     "node": ">=20"
   },

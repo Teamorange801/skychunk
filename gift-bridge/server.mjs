@@ -1,4 +1,4 @@
-// Gift Storm bridge — TikTok LIVE ➜ browser game.
+// TikTok LIVE bridge — TikTok LIVE ➜ browser game.
 //
 // Runs on YOUR PC (never on GitHub Pages: browsers can't join TikTok's LIVE
 // socket directly). It uses the unofficial `tiktok-live-connector` package to
@@ -373,7 +373,7 @@ async function main() {
   }
 
   httpServer.listen(port, host, () => {
-    console.log("[bridge] Gift Storm ready at http://" + host + ":" + port + "/live.html");
+    console.log("[bridge] Game ready at http://" + host + ":" + port + "/live.html");
     console.log("[bridge] Overlay URL for OBS / LIVE Studio capture: http://" + host + ":" + port + "/live.html?overlay=1");
     const argUser = sanitizeUsername(process.argv[2] || "");
     if (argUser) {

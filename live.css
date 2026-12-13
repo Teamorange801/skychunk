@@ -1,4 +1,4 @@
-/* Gift Storm — retro pixel style.
+/* TikTok LIVE gift game — retro pixel style.
    Flat colours, chunky black borders, hard offset shadows, monospace type.
    No gradients-as-decoration, no blur, no glass. The hero is a plain white
    block character; the only fancy thing is its aura, made of flat squares. */
@@ -116,13 +116,8 @@ body.overlay .stage {
   display: inline-block; width: 13px; height: 13px; border-radius: 50%;
   background: var(--yellow); border: 3px solid var(--hard);
 }
-
-.game-title {
-  position: relative; z-index: 6; margin: 16px 0 4px;
-  font-size: clamp(34px, 9.5vw, 52px); font-weight: 900; letter-spacing: .06em; line-height: 1;
-  color: var(--yellow);
-  text-shadow: 4px 4px 0 var(--hard);
-}
+.chip-auto { background: var(--red); color: #ffffff; }
+[hidden] { display: none !important; }
 .power-area {
   position: relative; z-index: 6; width: 100%; max-width: 430px; margin-top: 12px;
   display: flex; align-items: center; gap: 10px;

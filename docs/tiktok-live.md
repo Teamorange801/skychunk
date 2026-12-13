@@ -1,4 +1,4 @@
-# 🎁 TikTok LIVE gift game (Gift Storm)
+# TikTok LIVE gift game
 
 **Yes — this works.** Viewers send TikTok gifts, and each gift powers the hero
 on screen: more rolls, luckier rolls, and bigger effects the pricier the gift.
@@ -57,6 +57,18 @@ the stage stays nearly text-free: the block hero, its aura (which changes
 colour to the best rolled aura), the aura name, a one-line gift banner
 (name + gift + coins/rolls), and the coin/level counters. Session stats
 live in the setup panel only (saved in the browser's local storage).
+
+**Auto-roll mode:** a Galaxy-tier gift (1,000+ coins, or a gift named
+Galaxy) switches auto-roll on for **5 minutes**; a Lion/Universe-tier gift
+(named Lion/Universe, or 29,999+ coins) switches it on for **10 minutes**.
+While it's on, the sender who triggered it gets **1 free roll every
+5 seconds** (credited to them, aura name flashes on screen), and a small
+`AUTO mm:ss` chip counts down in the corner. A new big gift switches the
+beneficiary to that sender and keeps whichever remaining time is longer.
+The timer survives a page reload.
+
+Auras, in ascending order: Common, Cloudy, Mist (the commons), Uncommon,
+Rare, Crystal, Epic, Void, Legendary, Galaxy, Mythic.
 
 Free interactions, so non-gifters aren't invisible:
 
@@ -126,8 +138,8 @@ curl -X POST http://localhost:3000/api/simulate \
      (window/screen capture), cropped to the same 9:16 area. Menu names vary
      by version — window capture always works.
 5. Pin a chat message telling viewers the rules, e.g.:
-   *"1 coin = 1 roll for the hero (cap 20)! 100 coins guarantees Rare+,
-   1,000 coins Epic+, 10,000+ Legendary. 100 likes or a follow = bonus roll!"*
+   *"1 coin = 1 roll for the hero (cap 20)! Galaxy = 5 min auto-roll,
+   Lion/Universe = 10 min auto-roll. 100 likes or a follow = bonus roll!"*
 6. Test with a second account sending the cheapest gift (🌹 Rose) — only if
    you're comfortable spending the coins; the simulator covers everything else.
 

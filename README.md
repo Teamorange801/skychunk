@@ -53,13 +53,15 @@ every finished roll gives Common. Rolls and aura counts save in your browser
 add future auras there. Open it via the **Play Aura RNG** button on the
 SkyChunk panel, or directly at `./rng.html`.
 
-## TikTok LIVE gift game (Gift Storm)
+## TikTok LIVE gift game
 
 A nearly text-free 9:16 retro overlay — [`live.html`](live.html): a white
 block hero with a colour-changing pixel aura. Simple rule: 1 coin = 1 roll
 (a 1-coin Rose is 1 roll; rolls cap at 20). Pricier gifts also roll luckier
 and hit bigger effects — 100+ coins guarantees Rare-or-better, 1,000+
-Epic-or-better, 10,000+ Legendary. 100 likes or a follow each earn a bonus roll.
+Epic-or-better, 10,000+ Legendary. Galaxy-tier gifts switch on 5 minutes of
+auto-roll for the sender; Lion/Universe-tier gets 10 minutes. 100 likes or
+a follow each earn a bonus roll.
 
 A browser page alone can't hear TikTok, so real gifts run through a small
 local Node bridge (`gift-bridge/`): it joins your public LIVE room by

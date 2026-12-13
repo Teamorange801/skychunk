@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Gift Storm — TikTok LIVE gift game</title>
+  <title>TikTok LIVE Gift Game</title>
   <meta name="description" content="A retro TikTok LIVE overlay game: every gift powers the white block hero. Bigger gift = more rolls + luckier rolls + a stronger aura." />
   <link rel="stylesheet" href="./live.css" />
 </head>
@@ -15,7 +15,7 @@
     </header>
 
     <!-- ======================== Stream stage (9:16) ======================== -->
-    <section class="stage" id="stage" aria-label="Gift Storm stage">
+    <section class="stage" id="stage" aria-label="Game stage">
       <canvas id="fx" aria-hidden="true"></canvas>
       <div class="pixel-stars" aria-hidden="true"></div>
       <div class="scanlines" aria-hidden="true"></div>
@@ -24,9 +24,9 @@
         <span class="live-pill"><span class="live-dot"></span>LIVE</span>
         <span class="hud-chip" title="Likes">&#9829; <span id="likeCount">0</span></span>
         <span class="hud-chip chip-coins" title="Coins"><span class="coin-icon" aria-hidden="true"></span><span id="coinCount">0</span></span>
+        <span class="hud-chip chip-auto" id="autoChip" hidden>AUTO <span id="autoTime">00:00</span></span>
       </div>
 
-      <h1 class="game-title">GIFT STORM</h1>
 
       <div class="power-area">
         <span id="heroLevel">LV 1</span>
@@ -105,8 +105,9 @@
           <button type="button" class="sim-btn" data-sim="tiktok">TIKTOK<br /><small>5 COINS · 5 ROLLS</small></button>
           <button type="button" class="sim-btn" data-sim="heart">HEART<br /><small>25 COINS · 20 ROLLS</small></button>
           <button type="button" class="sim-btn" data-sim="gem">GEM<br /><small>100 COINS · EPIC STORM</small></button>
-          <button type="button" class="sim-btn" data-sim="galaxy">GALAXY<br /><small>1,000 COINS · EPIC+</small></button>
-          <button type="button" class="sim-btn" data-sim="lion">LION<br /><small>29,999 COINS · LEGENDARY</small></button>
+          <button type="button" class="sim-btn" data-sim="galaxy">GALAXY<br /><small>1,000 · AUTO-ROLL 5 MIN</small></button>
+          <button type="button" class="sim-btn" data-sim="lion">LION<br /><small>29,999 · AUTO-ROLL 10 MIN</small></button>
+          <button type="button" class="sim-btn" data-sim="universe">UNIVERSE<br /><small>34,999 · AUTO-ROLL 10 MIN</small></button>
         </div>
         <div class="sim-row">
           <button type="button" class="small-btn" id="simLikeBtn">Simulate +100 likes</button>
@@ -130,7 +131,7 @@
       </div>
     </section>
 
-    <p class="credit">Gift Storm — a TikTok LIVE overlay for SkyChunk. Real gifts need the local bridge; this page alone cannot hear TikTok.</p>
+    <p class="credit">TikTok LIVE gift game for SkyChunk. Real gifts need the local bridge; this page alone cannot hear TikTok.</p>
   </main>
 
   <script src="./live.js" defer></script>

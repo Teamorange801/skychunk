@@ -1,4 +1,4 @@
-// Gift Storm — TikTok LIVE gift game (browser side).
+// TikTok LIVE gift game (browser side).
 //
 // How gifts reach this page:
 //   TikTok LIVE ──(unofficial connector)──▶ gift-bridge/server.mjs ──Socket.IO──▶ here
@@ -14,12 +14,19 @@
 // Auras in ascending rank order. `weight` is the base roll weight at luck ×1;
 // bigger gifts raise "luck", which multiplies the rarer weights.
 const AURAS = [
-  { id: "common",    name: "Common",    odds: "1 in 2",   weight: 62,  colors: ["#ffffff", "#bcd4f8"] },
-  { id: "uncommon",  name: "Uncommon",  odds: "1 in 5",   weight: 22,  colors: ["#7dff9a", "#1fae5f"] },
-  { id: "rare",      name: "Rare",      odds: "1 in 10",  weight: 10,  colors: ["#6ec3ff", "#2456ff"] },
-  { id: "epic",      name: "Epic",      odds: "1 in 25",  weight: 4,   colors: ["#e08cff", "#8b2eff"] },
-  { id: "legendary", name: "Legendary", odds: "1 in 67",  weight: 1.5, colors: ["#ffe27a", "#ff9500"] },
-  { id: "mythic",    name: "Mythic",    odds: "1 in 200", weight: 0.5, colors: ["#ff8fd1", "#37e0ff"] },
+  // Commons (the everyday pulls)
+  { id: "common",    name: "Common",    odds: "1 in 3",   weight: 34,  colors: ["#ffffff", "#bcd4f8"] },
+  { id: "cloudy",    name: "Cloudy",    odds: "1 in 5",   weight: 20,  colors: ["#d7e6ff", "#8fb4ff"] },
+  { id: "mist",      name: "Mist",      odds: "1 in 8",   weight: 13,  colors: ["#b8f1ff", "#37b6ff"] },
+  { id: "uncommon",  name: "Uncommon",  odds: "1 in 10",  weight: 10,  colors: ["#7dff9a", "#1fae5f"] },
+  // Rares
+  { id: "rare",      name: "Rare",      odds: "1 in 14",  weight: 7,   colors: ["#6ec3ff", "#2456ff"] },
+  { id: "crystal",   name: "Crystal",   odds: "1 in 22",  weight: 4.5, colors: ["#3dffd2", "#00a896"] },
+  { id: "epic",      name: "Epic",      odds: "1 in 33",  weight: 3,   colors: ["#e08cff", "#8b2eff"] },
+  { id: "void",      name: "Void",      odds: "1 in 50",  weight: 2,   colors: ["#b44dff", "#4b0082"] },
+  { id: "legendary", name: "Legendary", odds: "1 in 83",  weight: 1.2, colors: ["#ffe27a", "#ff9500"] },
+  { id: "galaxy",    name: "Galaxy",    odds: "1 in 167", weight: 0.6, colors: ["#ff8fd1", "#7a5cff"] },
+  { id: "mythic",    name: "Mythic",    odds: "1 in 333", weight: 0.3, colors: ["#ff3355", "#8f0f2e"] },
 ];
 
 // How many rolls a gift buys, from its TOTAL coin value (streak final count
@@ -43,10 +50,23 @@ function luckForCoins(totalCoins) {
 // Guaranteed minimum aura rank for huge gifts (rank index into AURAS, or null).
 function minRankForCoins(totalCoins) {
   const coins = Math.max(0, Number(totalCoins) || 0);
-  if (coins >= 10000) return 4; // Legendary
-  if (coins >= 1000) return 3;  // Epic
-  if (coins >= 100) return 2;   // Rare
+  if (coins >= 10000) return 8; // Legendary
+  if (coins >= 1000) return 6;  // Epic
+  if (coins >= 100) return 4;   // Rare
   return null;
+}
+
+// Auto-roll mode: Galaxy-tier gifts switch it on for 5 minutes, Lion /
+// Universe-tier for 10 minutes. Matched by gift name when present, with coin
+// thresholds as the fallback (named Lion ≈ 29,999 coins, Universe ≈ 34,999,
+// Galaxy = 1,000). Returns seconds, or 0 for "no auto-roll".
+function autoRollSecondsForGift(gift) {
+  const g = gift || {};
+  const name = String(g.giftName || g.name || "").toLowerCase();
+  const coins = Math.max(0, Number(g.totalCoins ?? g.totalDiamonds ?? 0) || 0);
+  if (name.includes("universe") || name.includes("lion") || coins >= 29999) return 600;
+  if (name.includes("galaxy") || coins >= 1000) return 300;
+  return 0;
 }
 
 // Visual/audio intensity tier for a gift.
@@ -153,6 +173,7 @@ function init() {
   const els = {
     stage: $("stage"), fx: $("fx"),
     likeCount: $("likeCount"), coinCount: $("coinCount"),
+    autoChip: $("autoChip"), autoTime: $("autoTime"),
     heroLevel: $("heroLevel"), powerFill: $("powerFill"),
     heroWrap: $("heroWrap"), hero: $("hero"),
     revealCard: $("revealCard"), revealAura: $("revealAura"),
@@ -175,7 +196,7 @@ function init() {
   let lastGifter = null; // {key, nickname, uniqueId} of the most recent gifter
 
   function loadSave() {
-    const fresh = { totalCoins: 0, gifts: 0, rolls: 0, likes: 0, likeProgress: 0, viewers: null, players: {} };
+    const fresh = { totalCoins: 0, gifts: 0, rolls: 0, likes: 0, likeProgress: 0, viewers: null, players: {}, autoEndsAt: 0, autoUser: null };
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return fresh;
@@ -185,6 +206,8 @@ function init() {
         likes: p.likes | 0, likeProgress: p.likeProgress | 0,
         viewers: typeof p.viewers === "number" ? p.viewers : null,
         players: (p.players && typeof p.players === "object") ? p.players : {},
+        autoEndsAt: Number(p.autoEndsAt) || 0,
+        autoUser: (p.autoUser && typeof p.autoUser === "object") ? p.autoUser : null,
       };
     } catch (e) { return fresh; }
   }
@@ -320,6 +343,66 @@ function init() {
     els.giftBanner.classList.add("pulse");
   }
 
+  /* ------------------------------ auto-roll mode -------------------------- */
+  // Galaxy-tier gift: 5 min. Lion/Universe-tier: 10 min. While active, the
+  // triggering sender gets 1 free roll every 5 seconds (credited to them).
+  // A new trigger switches the beneficiary and keeps the longer remaining
+  // time. The timer survives a page reload via the save.
+  let autoTimer = null;
+  let autoLastTick = 0;
+  const AUTO_TICK_MS = 5000;
+
+  function formatAutoTime(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const mm = String(Math.floor(totalSec / 60)).padStart(2, "0");
+    const ss = String(totalSec % 60).padStart(2, "0");
+    return mm + ":" + ss;
+  }
+
+  function updateAutoChip() {
+    const remain = (save.autoEndsAt || 0) - Date.now();
+    if (remain <= 0 || !save.autoUser) { els.autoChip.hidden = true; return; }
+    els.autoChip.hidden = false;
+    els.autoTime.textContent = formatAutoTime(remain);
+  }
+
+  function stopAutoTimer() {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  }
+
+  function stopAutoRoll(clearSave) {
+    stopAutoTimer();
+    if (clearSave) { save.autoEndsAt = 0; save.autoUser = null; persist(); }
+    els.autoChip.hidden = true;
+  }
+
+  function ensureAutoLoop() {
+    if (autoTimer) return;
+    autoLastTick = Date.now() - (AUTO_TICK_MS - 1000); // first tick ~1s in
+    autoTimer = window.setInterval(() => {
+      const now = Date.now();
+      if (now >= (save.autoEndsAt || 0) || !save.autoUser) { stopAutoRoll(true); return; }
+      updateAutoChip();
+      if (now - autoLastTick >= AUTO_TICK_MS) {
+        autoLastTick = now;
+        enqueueReveal({ kind: "auto", user: { ...save.autoUser }, totalCoins: 0 });
+      }
+    }, 1000);
+  }
+
+  function startAutoRoll(user, seconds) {
+    const now = Date.now();
+    const existing = Math.max(0, (save.autoEndsAt || 0) - now);
+    save.autoEndsAt = now + Math.max(existing, seconds * 1000);
+    save.autoUser = {
+      userId: String(user.userId || ""), uniqueId: String(user.uniqueId || ""),
+      nickname: String(user.nickname || ""),
+    };
+    persist();
+    ensureAutoLoop();
+    updateAutoChip();
+  }
+
   /* ------------------------------ reveal queue ---------------------------- */
   const revealQueue = [];
   let revealing = false;
@@ -395,6 +478,17 @@ function init() {
       creditPlayer(job.user, 0, result.rolls.length, result.best);
       save.rolls += result.rolls.length;
       setBanner("+", displayName(job.user) + " followed!", "+1 ROLL");
+    } else if (job.kind === "auto") {
+      tier = tierForCoins(1);
+      result = makeRolls(1);
+      creditPlayer(job.user, 0, result.rolls.length, result.best);
+      save.rolls += result.rolls.length;
+      lastGifter = {
+        key: playerKey(job.user), nickname: job.user.nickname,
+        uniqueId: job.user.uniqueId, userId: job.user.userId,
+      };
+      const remain = Math.max(0, (save.autoEndsAt || 0) - Date.now());
+      setBanner("»", displayName(job.user), "AUTO " + formatAutoTime(remain));
     } else { // hype: 100 likes
       tier = tierForCoins(1);
       result = makeRolls(1);
@@ -411,7 +505,7 @@ function init() {
     els.stage.style.setProperty("--aura1", best.colors[0]);
     els.stage.style.setProperty("--aura2", best.colors[1]);
     els.stage.style.setProperty("--aura", best.colors[0]);
-    els.stage.classList.toggle("aura-strong", rank >= 3);
+    els.stage.classList.toggle("aura-strong", rank >= 6); // Epic and above: aura spins faster
     els.revealAura.textContent = best.name.toUpperCase();
     els.revealCard.classList.add("show");
 
@@ -444,10 +538,12 @@ function init() {
       spawnParticles(4, ["#ffd75e", "#ffffff"], 0.3);
       return;
     }
+    // Galaxy/Lion/Universe-tier gifts also switch auto-roll mode on.
+    const autoSeconds = autoRollSecondsForGift(g);
+    if (autoSeconds > 0) startAutoRoll(user, autoSeconds);
     enqueueReveal({
       kind: "gift", user, giftName: g.giftName, repeatCount: g.repeatCount,
       totalCoins: g.totalCoins,
-      fromText: displayName(user) + " sent " + g.giftName + " ×" + g.repeatCount,
     });
   }
 
@@ -466,7 +562,7 @@ function init() {
       const user = lastGifter
         ? { userId: lastGifter.userId || "", uniqueId: lastGifter.uniqueId || "", nickname: lastGifter.nickname || "" }
         : { userId: "", uniqueId: "", nickname: "Hype train" };
-      enqueueReveal({ kind: "hype", user, totalCoins: 0, fromText: "100 likes → bonus roll for " + displayName(user) });
+      enqueueReveal({ kind: "hype", user, totalCoins: 0 });
     }
     persist();
     renderStats();
@@ -480,7 +576,7 @@ function init() {
       uniqueId: String(d.uniqueId ?? u.displayId ?? ""),
       nickname: String(d.nickname ?? u.nickname ?? ""),
     };
-    enqueueReveal({ kind: "follow", user, totalCoins: 0, fromText: displayName(user) + " followed — bonus roll!" });
+    enqueueReveal({ kind: "follow", user, totalCoins: 0 });
   }
 
   function handleEvent(data) {
@@ -617,8 +713,9 @@ function init() {
     tiktok: { giftName: "TikTok", diamondCount: 5 },
     heart:  { giftName: "Heart",  diamondCount: 25 },
     gem:    { giftName: "Gem",    diamondCount: 100 },
-    galaxy: { giftName: "Galaxy", diamondCount: 1000 },
-    lion:   { giftName: "Lion",   diamondCount: 29999 },
+    galaxy:   { giftName: "Galaxy",   diamondCount: 1000 },
+    lion:     { giftName: "Lion",     diamondCount: 29999 },
+    universe: { giftName: "Universe", diamondCount: 34999 },
   };
   const SIM_NAMES = [
     ["skyfan_07", "SkyFan"], ["moon.bubbles", "Moon Bubbles"], ["kai_gaming", "Kai"],
@@ -660,7 +757,8 @@ function init() {
   function stopRush() { if (rushTimer) { clearTimeout(rushTimer); rushTimer = null; } }
   function scheduleRush() {
     stopRush();
-    const keys = Object.keys(SIM_PRESETS).filter((k) => k !== "lion" && k !== "galaxy");
+    // The rush never triggers auto-roll mode by itself; use the big-gift buttons for that.
+    const keys = Object.keys(SIM_PRESETS).filter((k) => k !== "lion" && k !== "galaxy" && k !== "universe");
     const key = keys[Math.floor(Math.random() * keys.length)];
     rushTimer = window.setTimeout(() => {
       simulateGift(SIM_PRESETS[key]);
@@ -679,19 +777,22 @@ function init() {
   });
 
   els.resetBtn.addEventListener("click", () => {
+    stopAutoTimer();
     save = loadSaveEmpty();
     persist();
+    els.autoChip.hidden = true;
     renderStats();
     setBanner(">", "", "");
     els.status.textContent = "Session reset. Send a pretend gift to start again!";
   });
   function loadSaveEmpty() {
-    return { totalCoins: 0, gifts: 0, rolls: 0, likes: 0, likeProgress: 0, viewers: null, players: {} };
+    return { totalCoins: 0, gifts: 0, rolls: 0, likes: 0, likeProgress: 0, viewers: null, players: {}, autoEndsAt: 0, autoUser: null };
   }
 
   /* --------------------------------- boot --------------------------------- */
   renderStats();
   persist();
+  if (save.autoEndsAt > Date.now() && save.autoUser) { ensureAutoLoop(); updateAutoChip(); }
   connectBridge();
   if (params.has("demo")) {
     els.rushToggle.checked = true;
@@ -704,7 +805,7 @@ function init() {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     AURAS, rollsForCoins, luckForCoins, minRankForCoins,
-    tierForCoins, rollAura, makeRolls, normalizeGift,
+    tierForCoins, autoRollSecondsForGift, rollAura, makeRolls, normalizeGift,
   };
 }
 if (typeof document !== "undefined") {
