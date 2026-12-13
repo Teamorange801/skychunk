@@ -54,11 +54,11 @@ function minRankForDiamonds(totalDiamonds) {
 // Visual/audio intensity tier for a gift.
 function tierForDiamonds(totalDiamonds) {
   const td = Math.max(0, Number(totalDiamonds) || 0);
-  if (td >= 1000) return { id: "legendary", label: "🌌 LEGENDARY SUPERNOVA", particles: 160, shake: true, flash: true };
-  if (td >= 100) return { id: "epic", label: "💎 EPIC STORM", particles: 90, shake: true, flash: false };
-  if (td >= 50) return { id: "big", label: "🎁 BIG BURST", particles: 55, shake: false, flash: false };
-  if (td >= 10) return { id: "pop", label: "✨ POWER POP", particles: 30, shake: false, flash: false };
-  return { id: "sparkle", label: "🎁 GIFT!", particles: 14, shake: false, flash: false };
+  if (td >= 1000) return { id: "legendary", label: "LEGENDARY SUPERNOVA", particles: 120, shake: true, flash: true };
+  if (td >= 100) return { id: "epic", label: "EPIC STORM", particles: 70, shake: true, flash: false };
+  if (td >= 50) return { id: "big", label: "BIG BURST", particles: 40, shake: false, flash: false };
+  if (td >= 10) return { id: "pop", label: "POWER POP", particles: 22, shake: false, flash: false };
+  return { id: "sparkle", label: "GIFT!", particles: 10, shake: false, flash: false };
 }
 
 function auraWeight(aura, luck) {
@@ -203,7 +203,7 @@ function init() {
     els.heroLevel.textContent = "LV " + level;
     const into = save.totalDiamonds % 100;
     els.powerFill.style.width = into + "%";
-    els.powerNext.textContent = (100 - into) + " 💎 to LV " + (level + 1);
+    els.powerNext.textContent = (100 - into) + " TO LV " + (level + 1);
     els.statGifts.textContent = String(save.gifts);
     els.statRolls.textContent = String(save.rolls);
     let best = null;
@@ -233,7 +233,7 @@ function init() {
       name.textContent = p.nickname || p.uniqueId || p.key;
       const diamonds = document.createElement("span");
       diamonds.className = "lb-diamonds";
-      diamonds.textContent = " 💎" + p.diamonds;
+      diamonds.textContent = " [" + p.diamonds + " DIA]";
       const best = document.createElement("span");
       best.textContent = p.bestAura ? " · " + p.bestAura : "";
       li.append(name, diamonds, best);
@@ -429,32 +429,32 @@ function init() {
       tierLabel = tier.label;
       detailBits = [
         "+" + result.rolls.length + (result.rolls.length === 1 ? " roll" : " rolls"),
-        "luck ×" + result.luck,
-        job.totalDiamonds + "💎",
+        "luck x" + result.luck,
+        job.totalDiamonds + (job.totalDiamonds === 1 ? " diamond" : " diamonds"),
       ];
-      if (result.forced) detailBits.push("✨ guaranteed " + result.best.name + "+");
-      setBanner("🎁",
-        displayName(gifter) + " sent " + job.giftName + (job.repeatCount > 1 ? " ×" + job.repeatCount : ""),
-        job.totalDiamonds + "💎 = " + result.rolls.length + " rolls");
-      addFeed("🎁 " + displayName(gifter) + " → " + job.giftName + " ×" + job.repeatCount + " (" + job.totalDiamonds + "💎)", "gift");
+      if (result.forced) detailBits.push("guaranteed " + result.best.name + "+");
+      setBanner("◆",
+        displayName(gifter) + " sent " + job.giftName + (job.repeatCount > 1 ? " x" + job.repeatCount : ""),
+        job.totalDiamonds + " DIA = " + result.rolls.length + (result.rolls.length === 1 ? " roll" : " rolls"));
+      addFeed(">> " + displayName(gifter) + " sent " + job.giftName + " x" + job.repeatCount + " (" + job.totalDiamonds + " DIA)", "gift");
     } else if (job.kind === "follow") {
       tier = tierForDiamonds(1);
       result = makeRolls(1);
       creditPlayer(job.user, 0, result.rolls.length, result.best);
       save.rolls += result.rolls.length;
-      tierLabel = "➕ NEW FOLLOWER BONUS";
+      tierLabel = "NEW FOLLOWER BONUS";
       detailBits = ["+1 roll", "thanks for following!"];
-      setBanner("➕", displayName(job.user) + " followed!", "+1 bonus roll");
-      addFeed("➕ " + displayName(job.user) + " followed the LIVE", "follow");
+      setBanner("+", displayName(job.user) + " followed!", "+1 bonus roll");
+      addFeed(">> " + displayName(job.user) + " followed the LIVE", "follow");
     } else { // hype: 100 likes
       tier = tierForDiamonds(1);
       result = makeRolls(1);
       creditPlayer(job.user, 0, result.rolls.length, result.best);
       save.rolls += result.rolls.length;
-      tierLabel = "❤️ HYPE BONUS — 100 LIKES!";
+      tierLabel = "HYPE BONUS — 100 LIKES!";
       detailBits = ["+1 roll", "keep tapping that screen!"];
-      setBanner("❤️", "100 likes! Bonus roll for " + displayName(job.user), "+1 roll");
-      addFeed("❤️ Hype bonus roll triggered by likes", "like");
+      setBanner("♥", "100 likes! Bonus roll for " + displayName(job.user), "+1 roll");
+      addFeed(">> Hype bonus roll triggered by likes", "like");
     }
 
     persist();
@@ -464,6 +464,7 @@ function init() {
     const rank = AURAS.indexOf(best);
     els.stage.style.setProperty("--aura1", best.colors[0]);
     els.stage.style.setProperty("--aura2", best.colors[1]);
+    els.stage.style.setProperty("--aura", best.colors[0]);
     els.stage.classList.toggle("aura-strong", rank >= 3);
     els.revealTier.textContent = tierLabel;
     els.revealAura.textContent = best.name.toUpperCase();
@@ -497,8 +498,8 @@ function init() {
     if (g.giftType === 1 && !g.repeatEnd) {
       // Streak still running: show progress only, reward lands on repeatEnd
       // with the final cumulative count (counting updates would overpay).
-      setBanner("🎁", displayName(user) + " is sending " + g.giftName + " ×" + g.repeatCount + "…",
-        g.diamondCount + "💎 each");
+      setBanner("◆", displayName(user) + " is sending " + g.giftName + " x" + g.repeatCount + "...",
+        g.diamondCount + " DIA EACH");
       spawnParticles(4, ["#ffd75e", "#ffffff"], 0.3);
       return;
     }
@@ -561,7 +562,7 @@ function init() {
       case "chat": handleChat(data); break;
       case "share": {
         const u = data.user || {};
-        addFeed("↗ " + displayName({ nickname: String(data.nickname ?? u.nickname ?? ""), uniqueId: String(data.uniqueId ?? u.displayId ?? "") }) + " shared the stream", "share");
+        addFeed(">> " + displayName({ nickname: String(data.nickname ?? u.nickname ?? ""), uniqueId: String(data.uniqueId ?? u.displayId ?? "") }) + " shared the stream", "share");
         break;
       }
       case "roomUser": {
@@ -686,12 +687,12 @@ function init() {
 
   /* ------------------------------ simulator ------------------------------- */
   const SIM_PRESETS = {
-    rose:   { giftName: "Rose",   diamondCount: 1,     icon: "🌹" },
-    tiktok: { giftName: "TikTok", diamondCount: 5,     icon: "🎵" },
-    heart:  { giftName: "Heart",  diamondCount: 25,    icon: "💖" },
-    gem:    { giftName: "Gem",    diamondCount: 100,   icon: "💎" },
-    galaxy: { giftName: "Galaxy", diamondCount: 1000,  icon: "🌌" },
-    lion:   { giftName: "Lion",   diamondCount: 29999, icon: "🦁" },
+    rose:   { giftName: "Rose",   diamondCount: 1 },
+    tiktok: { giftName: "TikTok", diamondCount: 5 },
+    heart:  { giftName: "Heart",  diamondCount: 25 },
+    gem:    { giftName: "Gem",    diamondCount: 100 },
+    galaxy: { giftName: "Galaxy", diamondCount: 1000 },
+    lion:   { giftName: "Lion",   diamondCount: 29999 },
   };
   const SIM_NAMES = [
     ["skyfan_07", "SkyFan"], ["moon.bubbles", "Moon Bubbles"], ["kai_gaming", "Kai"],
@@ -746,7 +747,7 @@ function init() {
 
   els.soundBtn.addEventListener("click", () => {
     soundOn = !soundOn;
-    els.soundBtn.textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
+    els.soundBtn.textContent = soundOn ? "Sound: ON" : "Sound: OFF";
     els.soundBtn.setAttribute("aria-pressed", String(soundOn));
     if (soundOn) ensureAudio();
   });
@@ -756,7 +757,7 @@ function init() {
     persist();
     renderStats();
     els.feed.textContent = "";
-    setBanner("🎁", "Waiting for the first gift…", "🌹×1 = 1 roll");
+    setBanner(">", "Waiting for the first gift...", "ROSE x1 = 1 ROLL");
     els.status.textContent = "Session reset. Send a pretend gift to start again!";
   });
   function loadSaveEmpty() {
