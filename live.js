@@ -22,42 +22,40 @@ const AURAS = [
   { id: "mythic",    name: "Mythic",    odds: "1 in 200", weight: 0.5, colors: ["#ff8fd1", "#37e0ff"] },
 ];
 
-// How many rolls a gift buys, from its TOTAL diamond value (streak final count
+// How many rolls a gift buys, from its TOTAL coin value (streak final count
 // included). Gift prices are read from the event itself — never hard-coded per
 // gift name — so new/pricier TikTok gifts just work.
-function rollsForDiamonds(totalDiamonds) {
-  const td = Math.max(0, Number(totalDiamonds) || 0);
-  if (td >= 10000) return 20;
-  if (td >= 1000) return 12;
-  if (td >= 100) return 8;
-  if (td >= 50) return 5;
-  if (td >= 10) return 3;
-  if (td >= 5) return 2;
-  return 1;
+// The whole rule, kept deliberately simple: 1 coin = 1 roll (a 1-coin Rose
+// is exactly 1 roll; a x10 Rose streak is 10 rolls), capped at 20 so a huge
+// gift does not queue thousands of reveals. Bigger gifts still win through
+// luck and the guaranteed-minimum floors in minRankForCoins().
+function rollsForCoins(totalCoins) {
+  const coins = Math.max(0, Math.floor(Number(totalCoins) || 0));
+  return Math.max(1, Math.min(20, coins));
 }
 
-// Luck multiplier: 1💎→×1, 10💎→×2, 100💎→×3, 1,000💎→×4, 29,999💎→×5.
-function luckForDiamonds(totalDiamonds) {
-  const td = Math.max(0, Number(totalDiamonds) || 0);
-  return 1 + Math.floor(Math.log10(td + 1));
+// Luck multiplier by coins spent: 1→x1, 10→x2, 100→x3, 1,000→x4, 29,999→x5.
+function luckForCoins(totalCoins) {
+  const coins = Math.max(0, Number(totalCoins) || 0);
+  return 1 + Math.floor(Math.log10(coins + 1));
 }
 
 // Guaranteed minimum aura rank for huge gifts (rank index into AURAS, or null).
-function minRankForDiamonds(totalDiamonds) {
-  const td = Math.max(0, Number(totalDiamonds) || 0);
-  if (td >= 10000) return 4; // Legendary
-  if (td >= 1000) return 3;  // Epic
-  if (td >= 100) return 2;   // Rare
+function minRankForCoins(totalCoins) {
+  const coins = Math.max(0, Number(totalCoins) || 0);
+  if (coins >= 10000) return 4; // Legendary
+  if (coins >= 1000) return 3;  // Epic
+  if (coins >= 100) return 2;   // Rare
   return null;
 }
 
 // Visual/audio intensity tier for a gift.
-function tierForDiamonds(totalDiamonds) {
-  const td = Math.max(0, Number(totalDiamonds) || 0);
-  if (td >= 1000) return { id: "legendary", label: "LEGENDARY SUPERNOVA", particles: 120, shake: true, flash: true };
-  if (td >= 100) return { id: "epic", label: "EPIC STORM", particles: 70, shake: true, flash: false };
-  if (td >= 50) return { id: "big", label: "BIG BURST", particles: 40, shake: false, flash: false };
-  if (td >= 10) return { id: "pop", label: "POWER POP", particles: 22, shake: false, flash: false };
+function tierForCoins(totalCoins) {
+  const coins = Math.max(0, Number(totalCoins) || 0);
+  if (coins >= 1000) return { id: "legendary", label: "LEGENDARY SUPERNOVA", particles: 120, shake: true, flash: true };
+  if (coins >= 100) return { id: "epic", label: "EPIC STORM", particles: 70, shake: true, flash: false };
+  if (coins >= 50) return { id: "big", label: "BIG BURST", particles: 40, shake: false, flash: false };
+  if (coins >= 10) return { id: "pop", label: "POWER POP", particles: 22, shake: false, flash: false };
   return { id: "sparkle", label: "GIFT!", particles: 10, shake: false, flash: false };
 }
 
@@ -80,17 +78,17 @@ function rollAura(luck, rng) {
   return AURAS[0];
 }
 
-// Roll `totalDiamonds`-worth of rolls. Returns the rolls, the best one, and
+// Roll for a gift worth `totalCoins` coins. Returns the rolls, the best one, and
 // whether the guaranteed-minimum rule had to upgrade the best roll.
-function makeRolls(totalDiamonds, rng) {
-  const luck = luckForDiamonds(totalDiamonds);
-  const count = rollsForDiamonds(totalDiamonds);
+function makeRolls(totalCoins, rng) {
+  const luck = luckForCoins(totalCoins);
+  const count = rollsForCoins(totalCoins);
   const rolls = [];
   for (let i = 0; i < count; i++) rolls.push(rollAura(luck, rng));
   let best = rolls[0];
   for (const aura of rolls) if (AURAS.indexOf(aura) > AURAS.indexOf(best)) best = aura;
   let forced = false;
-  const minRank = minRankForDiamonds(totalDiamonds);
+  const minRank = minRankForCoins(totalCoins);
   if (minRank !== null && AURAS.indexOf(best) < minRank) {
     best = AURAS[minRank];
     rolls[0] = best;
@@ -107,28 +105,31 @@ function normalizeGift(data) {
   const user = d.user || {};
   const gift = d.gift || {};
   const extended = d.extendedGiftInfo || {};
-  const diamondCount =
-    d.diamondCount ?? gift.diamondCount ?? gift.diamond_count ??
-    extended.diamondCount ?? extended.diamond_count ?? null;
+  // The connector names the coin price diamondCount/diamond_count; the game
+  // calls it coins (that is what viewers spend), so normalise to coinCount.
+  const connectorCoinCount =
+    d.coinCount ?? d.diamondCount ?? gift.coinCount ?? gift.diamondCount ?? gift.diamond_count ??
+    extended.coinCount ?? extended.diamondCount ?? extended.diamond_count ?? null;
   const repeatCount = Math.max(1, Math.floor(Number(d.repeatCount) || 1));
   const repeatEndRaw = d.repeatEnd;
   const repeatEnd = repeatEndRaw === true || repeatEndRaw === 1 || repeatEndRaw === "1";
   const giftType = Number(d.giftType ?? gift.type ?? 2);
-  const diamondCountKnown = diamondCount !== null && Number.isFinite(Number(diamondCount));
-  // Unknown-cost gifts still count as a 1💎-each gift so nobody is short-changed.
-  const effectiveDiamondCount = diamondCountKnown ? Number(diamondCount) : 1;
+  const coinCountKnown = connectorCoinCount !== null && Number.isFinite(Number(connectorCoinCount));
+  // Unknown-cost gifts still count as 1 coin each so nobody is short-changed.
+  const effectiveCoinCount = coinCountKnown ? Number(connectorCoinCount) : 1;
   return {
     userId: String(d.userId ?? user.id ?? user.userId ?? ""),
     uniqueId: String(d.uniqueId ?? user.displayId ?? user.uniqueId ?? ""),
     nickname: String(d.nickname ?? user.nickname ?? user.nickName ?? ""),
     giftName: String(d.giftName ?? gift.name ?? extended.name ?? "Gift"),
     giftId: d.giftId ?? gift.id ?? gift.gift_id ?? null,
-    diamondCount: effectiveDiamondCount,
-    diamondCountKnown,
+    coinCount: effectiveCoinCount,
+    diamondCount: effectiveCoinCount,
+    coinCountKnown,
     repeatCount,
     repeatEnd,
     giftType,
-    totalDiamonds: Number(d.totalDiamonds ?? effectiveDiamondCount * repeatCount),
+    totalCoins: Number(d.totalCoins ?? d.totalDiamonds ?? effectiveCoinCount * repeatCount),
   };
 }
 
@@ -151,14 +152,12 @@ function init() {
   const $ = (id) => document.getElementById(id);
   const els = {
     stage: $("stage"), fx: $("fx"),
-    viewerCount: $("viewerCount"), likeCount: $("likeCount"), diamondCount: $("diamondCount"),
-    heroLevel: $("heroLevel"), powerNext: $("powerNext"), powerFill: $("powerFill"),
+    likeCount: $("likeCount"), coinCount: $("coinCount"),
+    heroLevel: $("heroLevel"), powerFill: $("powerFill"),
     heroWrap: $("heroWrap"), hero: $("hero"),
-    revealCard: $("revealCard"), revealTier: $("revealTier"), revealAura: $("revealAura"),
-    revealOdds: $("revealOdds"), revealFrom: $("revealFrom"), revealDetail: $("revealDetail"),
+    revealCard: $("revealCard"), revealAura: $("revealAura"),
     giftBanner: $("giftBanner"), giftBannerIcon: $("giftBannerIcon"),
     giftBannerText: $("giftBannerText"), giftBannerMeta: $("giftBannerMeta"),
-    leaderboard: $("leaderboard"), feed: $("feed"),
     bridgeDot: $("bridgeDot"), bridgeStatus: $("bridgeStatus"),
     tiktokDot: $("tiktokDot"), tiktokStatus: $("tiktokStatus"),
     status: $("status"), saveStatus: $("saveStatus"),
@@ -176,13 +175,13 @@ function init() {
   let lastGifter = null; // {key, nickname, uniqueId} of the most recent gifter
 
   function loadSave() {
-    const fresh = { totalDiamonds: 0, gifts: 0, rolls: 0, likes: 0, likeProgress: 0, viewers: null, players: {} };
+    const fresh = { totalCoins: 0, gifts: 0, rolls: 0, likes: 0, likeProgress: 0, viewers: null, players: {} };
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return fresh;
       const p = JSON.parse(raw);
       return {
-        totalDiamonds: p.totalDiamonds | 0, gifts: p.gifts | 0, rolls: p.rolls | 0,
+        totalCoins: Number(p.totalCoins ?? p.totalDiamonds ?? 0) | 0, gifts: p.gifts | 0, rolls: p.rolls | 0,
         likes: p.likes | 0, likeProgress: p.likeProgress | 0,
         viewers: typeof p.viewers === "number" ? p.viewers : null,
         players: (p.players && typeof p.players === "object") ? p.players : {},
@@ -193,17 +192,15 @@ function init() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* private mode */ }
   }
 
-  function levelFor(diamonds) { return Math.floor(diamonds / 100) + 1; }
+  function levelFor(coins) { return Math.floor(coins / 100) + 1; }
 
   function renderStats() {
-    els.diamondCount.textContent = String(save.totalDiamonds);
+    els.coinCount.textContent = String(save.totalCoins);
     els.likeCount.textContent = String(save.likes);
-    els.viewerCount.textContent = save.viewers === null ? "—" : String(save.viewers);
-    const level = levelFor(save.totalDiamonds);
+    const level = levelFor(save.totalCoins);
     els.heroLevel.textContent = "LV " + level;
-    const into = save.totalDiamonds % 100;
+    const into = save.totalCoins % 100;
     els.powerFill.style.width = into + "%";
-    els.powerNext.textContent = (100 - into) + " TO LV " + (level + 1);
     els.statGifts.textContent = String(save.gifts);
     els.statRolls.textContent = String(save.rolls);
     let best = null;
@@ -211,34 +208,6 @@ function init() {
       if (p.bestRank > (best === null ? -1 : best.bestRank)) best = p;
     }
     els.statBest.textContent = best && best.bestAura ? best.bestAura : "—";
-    renderLeaderboard();
-  }
-
-  function renderLeaderboard() {
-    const top = Object.entries(save.players)
-      .map(([key, p]) => ({ key, ...p }))
-      .sort((a, b) => b.diamonds - a.diamonds)
-      .slice(0, 5);
-    els.leaderboard.textContent = "";
-    if (top.length === 0) {
-      const li = document.createElement("li");
-      li.className = "empty";
-      li.textContent = "No gifts yet — be the first!";
-      els.leaderboard.appendChild(li);
-      return;
-    }
-    for (const p of top) {
-      const li = document.createElement("li");
-      const name = document.createElement("span");
-      name.textContent = p.nickname || p.uniqueId || p.key;
-      const diamonds = document.createElement("span");
-      diamonds.className = "lb-diamonds";
-      diamonds.textContent = " [" + p.diamonds + " DIA]";
-      const best = document.createElement("span");
-      best.textContent = p.bestAura ? " · " + p.bestAura : "";
-      li.append(name, diamonds, best);
-      els.leaderboard.appendChild(li);
-    }
   }
 
   /* ------------------------------ particles ------------------------------- */
@@ -341,7 +310,7 @@ function init() {
     if (tierId === "legendary" || bestRank >= 4) playTone(base * 2.5, 0.34, 0.4, "triangle");
   }
 
-  /* --------------------------- banner / feed ------------------------------ */
+  /* ------------------------------- banner --------------------------------- */
   function setBanner(icon, text, meta) {
     els.giftBannerIcon.textContent = icon;
     els.giftBannerText.textContent = text;
@@ -349,15 +318,6 @@ function init() {
     els.giftBanner.classList.remove("pulse");
     void els.giftBanner.offsetWidth;
     els.giftBanner.classList.add("pulse");
-  }
-
-  function addFeed(text, kind) {
-    if (kind === "chat" && overlay) return; // keep the stream view calm
-    const li = document.createElement("li");
-    if (kind) li.className = "feed-" + kind;
-    li.textContent = text;
-    els.feed.prepend(li);
-    while (els.feed.children.length > 7) els.feed.lastElementChild.remove();
   }
 
   /* ------------------------------ reveal queue ---------------------------- */
@@ -384,15 +344,15 @@ function init() {
 
   function delay(ms) { return new Promise((r) => window.setTimeout(r, ms)); }
 
-  function creditPlayer(user, diamonds, rollsCount, best) {
+  function creditPlayer(user, coins, rollsCount, best) {
     const key = playerKey(user);
     const p = save.players[key] || {
       nickname: user.nickname || "", uniqueId: user.uniqueId || "",
-      diamonds: 0, gifts: 0, rolls: 0, bestRank: -1, bestAura: "",
+      coins: 0, gifts: 0, rolls: 0, bestRank: -1, bestAura: "",
     };
     if (user.nickname) p.nickname = user.nickname;
     if (user.uniqueId) p.uniqueId = user.uniqueId;
-    p.diamonds += diamonds;
+    p.coins = (p.coins ?? p.diamonds ?? 0) + coins;
     p.rolls += rollsCount;
     const rank = AURAS.indexOf(best);
     if (rank > p.bestRank) { p.bestRank = rank; p.bestAura = best.name; }
@@ -402,11 +362,11 @@ function init() {
 
   // Stats-only settle (used when the reveal queue overflows).
   function settleJob(job, result) {
-    const rolled = result || makeRolls(job.totalDiamonds || 0);
+    const rolled = result || makeRolls(job.totalCoins || 0);
     if (job.kind === "gift") {
       save.gifts += 1;
-      save.totalDiamonds += job.totalDiamonds || 0;
-      creditPlayer(job.user, job.totalDiamonds || 0, rolled.rolls.length, rolled.best).gifts += 1;
+      save.totalCoins += job.totalCoins || 0;
+      creditPlayer(job.user, job.totalCoins || 0, rolled.rolls.length, rolled.best).gifts += 1;
     } else {
       creditPlayer(job.user, 0, rolled.rolls.length, rolled.best);
     }
@@ -416,45 +376,31 @@ function init() {
   }
 
   async function revealJob(job) {
-    let tier, result, tierLabel, detailBits;
+    let tier, result;
     if (job.kind === "gift") {
-      tier = tierForDiamonds(job.totalDiamonds);
-      result = makeRolls(job.totalDiamonds);
+      tier = tierForCoins(job.totalCoins);
+      result = makeRolls(job.totalCoins);
       const gifter = job.user;
       lastGifter = { key: playerKey(gifter), nickname: gifter.nickname, uniqueId: gifter.uniqueId, userId: gifter.userId };
       save.gifts += 1;
-      save.totalDiamonds += job.totalDiamonds;
-      creditPlayer(gifter, job.totalDiamonds, result.rolls.length, result.best).gifts += 1;
+      save.totalCoins += job.totalCoins;
+      creditPlayer(gifter, job.totalCoins, result.rolls.length, result.best).gifts += 1;
       save.rolls += result.rolls.length;
-      tierLabel = tier.label;
-      detailBits = [
-        "+" + result.rolls.length + (result.rolls.length === 1 ? " roll" : " rolls"),
-        "luck x" + result.luck,
-        job.totalDiamonds + (job.totalDiamonds === 1 ? " diamond" : " diamonds"),
-      ];
-      if (result.forced) detailBits.push("guaranteed " + result.best.name + "+");
       setBanner("◆",
         displayName(gifter) + " sent " + job.giftName + (job.repeatCount > 1 ? " x" + job.repeatCount : ""),
-        job.totalDiamonds + " DIA = " + result.rolls.length + (result.rolls.length === 1 ? " roll" : " rolls"));
-      addFeed(">> " + displayName(gifter) + " sent " + job.giftName + " x" + job.repeatCount + " (" + job.totalDiamonds + " DIA)", "gift");
+        job.totalCoins + (job.totalCoins === 1 ? " COIN" : " COINS") + " · " + result.rolls.length + (result.rolls.length === 1 ? " ROLL" : " ROLLS"));
     } else if (job.kind === "follow") {
-      tier = tierForDiamonds(1);
+      tier = tierForCoins(1);
       result = makeRolls(1);
       creditPlayer(job.user, 0, result.rolls.length, result.best);
       save.rolls += result.rolls.length;
-      tierLabel = "NEW FOLLOWER BONUS";
-      detailBits = ["+1 roll", "thanks for following!"];
-      setBanner("+", displayName(job.user) + " followed!", "+1 bonus roll");
-      addFeed(">> " + displayName(job.user) + " followed the LIVE", "follow");
+      setBanner("+", displayName(job.user) + " followed!", "+1 ROLL");
     } else { // hype: 100 likes
-      tier = tierForDiamonds(1);
+      tier = tierForCoins(1);
       result = makeRolls(1);
       creditPlayer(job.user, 0, result.rolls.length, result.best);
       save.rolls += result.rolls.length;
-      tierLabel = "HYPE BONUS — 100 LIKES!";
-      detailBits = ["+1 roll", "keep tapping that screen!"];
-      setBanner("♥", "100 likes! Bonus roll for " + displayName(job.user), "+1 roll");
-      addFeed(">> Hype bonus roll triggered by likes", "like");
+      setBanner("♥", "100 likes! +1 roll for " + displayName(job.user), "+1 ROLL");
     }
 
     persist();
@@ -466,12 +412,7 @@ function init() {
     els.stage.style.setProperty("--aura2", best.colors[1]);
     els.stage.style.setProperty("--aura", best.colors[0]);
     els.stage.classList.toggle("aura-strong", rank >= 3);
-    els.revealTier.textContent = tierLabel;
     els.revealAura.textContent = best.name.toUpperCase();
-    els.revealOdds.textContent = "✦ " + best.odds.toUpperCase() + " ✦" +
-      (result.rolls.length > 1 ? " · best of " + result.rolls.length + " rolls" : "");
-    els.revealFrom.textContent = job.fromText || "";
-    els.revealDetail.textContent = detailBits.join(" • ");
     els.revealCard.classList.add("show");
 
     els.hero.classList.remove("wrap-burst");
@@ -499,13 +440,13 @@ function init() {
       // Streak still running: show progress only, reward lands on repeatEnd
       // with the final cumulative count (counting updates would overpay).
       setBanner("◆", displayName(user) + " is sending " + g.giftName + " x" + g.repeatCount + "...",
-        g.diamondCount + " DIA EACH");
+        g.coinCount + (g.coinCount === 1 ? " COIN EACH" : " COINS EACH"));
       spawnParticles(4, ["#ffd75e", "#ffffff"], 0.3);
       return;
     }
     enqueueReveal({
       kind: "gift", user, giftName: g.giftName, repeatCount: g.repeatCount,
-      totalDiamonds: g.totalDiamonds,
+      totalCoins: g.totalCoins,
       fromText: displayName(user) + " sent " + g.giftName + " ×" + g.repeatCount,
     });
   }
@@ -525,7 +466,7 @@ function init() {
       const user = lastGifter
         ? { userId: lastGifter.userId || "", uniqueId: lastGifter.uniqueId || "", nickname: lastGifter.nickname || "" }
         : { userId: "", uniqueId: "", nickname: "Hype train" };
-      enqueueReveal({ kind: "hype", user, totalDiamonds: 0, fromText: "100 likes → bonus roll for " + displayName(user) });
+      enqueueReveal({ kind: "hype", user, totalCoins: 0, fromText: "100 likes → bonus roll for " + displayName(user) });
     }
     persist();
     renderStats();
@@ -539,18 +480,7 @@ function init() {
       uniqueId: String(d.uniqueId ?? u.displayId ?? ""),
       nickname: String(d.nickname ?? u.nickname ?? ""),
     };
-    enqueueReveal({ kind: "follow", user, totalDiamonds: 0, fromText: displayName(user) + " followed — bonus roll!" });
-  }
-
-  function handleChat(data) {
-    const d = data || {};
-    const u = d.user || {};
-    const name = displayName({
-      nickname: String(d.nickname ?? u.nickname ?? ""),
-      uniqueId: String(d.uniqueId ?? u.displayId ?? ""),
-    });
-    const text = String(d.comment ?? d.content ?? "");
-    if (text) addFeed(name + ": " + text, "chat");
+    enqueueReveal({ kind: "follow", user, totalCoins: 0, fromText: displayName(user) + " followed — bonus roll!" });
   }
 
   function handleEvent(data) {
@@ -559,12 +489,8 @@ function init() {
       case "gift": handleGift(data); break;
       case "like": handleLike(data); break;
       case "follow": handleFollow(data); break;
-      case "chat": handleChat(data); break;
-      case "share": {
-        const u = data.user || {};
-        addFeed(">> " + displayName({ nickname: String(data.nickname ?? u.nickname ?? ""), uniqueId: String(data.uniqueId ?? u.displayId ?? "") }) + " shared the stream", "share");
-        break;
-      }
+      case "chat": break; // stage shows no chat feed (keeps the overlay simple)
+      case "share": break; // shares earn no rolls; stage stays clean
       case "roomUser": {
         const v = data.viewerCount ?? data.total ?? data.totalUser;
         if (typeof v === "number" && Number.isFinite(v)) { save.viewers = v; persist(); renderStats(); }
@@ -756,12 +682,11 @@ function init() {
     save = loadSaveEmpty();
     persist();
     renderStats();
-    els.feed.textContent = "";
-    setBanner(">", "Waiting for the first gift...", "ROSE x1 = 1 ROLL");
+    setBanner(">", "", "");
     els.status.textContent = "Session reset. Send a pretend gift to start again!";
   });
   function loadSaveEmpty() {
-    return { totalDiamonds: 0, gifts: 0, rolls: 0, likes: 0, likeProgress: 0, viewers: null, players: {} };
+    return { totalCoins: 0, gifts: 0, rolls: 0, likes: 0, likeProgress: 0, viewers: null, players: {} };
   }
 
   /* --------------------------------- boot --------------------------------- */
@@ -778,8 +703,8 @@ function init() {
 // Exports for Node-based tests; in the browser only init() runs.
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    AURAS, rollsForDiamonds, luckForDiamonds, minRankForDiamonds,
-    tierForDiamonds, rollAura, makeRolls, normalizeGift,
+    AURAS, rollsForCoins, luckForCoins, minRankForCoins,
+    tierForCoins, rollAura, makeRolls, normalizeGift,
   };
 }
 if (typeof document !== "undefined") {

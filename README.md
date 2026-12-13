@@ -55,11 +55,11 @@ SkyChunk panel, or directly at `./rng.html`.
 
 ## TikTok LIVE gift game (Gift Storm)
 
-A 9:16 stream overlay — [`live.html`](live.html): viewers' TikTok gifts power
-the hero. The pricier the gift (in diamonds), the more aura rolls it buys,
-the luckier each roll, and the bigger the on-screen effect — 1,000💎+
-guarantees an Epic-or-better aura, 10,000💎+ guarantees Legendary. 100 likes
-or a follow each earn a bonus roll.
+A nearly text-free 9:16 retro overlay — [`live.html`](live.html): a white
+block hero with a colour-changing pixel aura. Simple rule: 1 coin = 1 roll
+(a 1-coin Rose is 1 roll; rolls cap at 20). Pricier gifts also roll luckier
+and hit bigger effects — 100+ coins guarantees Rare-or-better, 1,000+
+Epic-or-better, 10,000+ Legendary. 100 likes or a follow each earn a bonus roll.
 
 A browser page alone can't hear TikTok, so real gifts run through a small
 local Node bridge (`gift-bridge/`): it joins your public LIVE room by

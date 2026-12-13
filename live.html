@@ -22,20 +22,14 @@
 
       <div class="hud-top">
         <span class="live-pill"><span class="live-dot"></span>LIVE</span>
-        <span class="hud-chip">VIEWERS <span id="viewerCount">—</span></span>
-        <span class="hud-chip">LIKES <span id="likeCount">0</span></span>
-        <span class="hud-chip chip-diamonds">DIAMONDS <span id="diamondCount">0</span></span>
+        <span class="hud-chip" title="Likes">&#9829; <span id="likeCount">0</span></span>
+        <span class="hud-chip chip-coins" title="Coins"><span class="coin-icon" aria-hidden="true"></span><span id="coinCount">0</span></span>
       </div>
 
       <h1 class="game-title">GIFT STORM</h1>
-      <p class="game-sub">EVERY GIFT POWERS THE HERO<br />BIGGER GIFT = MORE ROLLS + STRONGER AURA</p>
 
       <div class="power-area">
-        <div class="power-head">
-          <span id="heroLevel">LV 1</span>
-          <span class="power-label">HERO POWER</span>
-          <span id="powerNext">100 TO LV 2</span>
-        </div>
+        <span id="heroLevel">LV 1</span>
         <div class="power-bar"><div class="power-fill" id="powerFill"></div></div>
       </div>
 
@@ -66,38 +60,19 @@
           </div>
         </div>
         <div class="pixel-ground" aria-hidden="true"></div>
-        <div class="hero-nameplate">HERO</div>
       </div>
 
-      <!-- Aura reveal card -->
+      <!-- Just the aura name -->
       <div class="reveal-card" id="revealCard" aria-live="polite">
-        <p class="reveal-tier" id="revealTier">GIFT!</p>
         <p class="reveal-aura" id="revealAura">COMMON</p>
-        <p class="reveal-odds" id="revealOdds">1 IN 2</p>
-        <p class="reveal-from" id="revealFrom"></p>
-        <p class="reveal-detail" id="revealDetail"></p>
       </div>
 
-      <!-- Live gift banner (includes streak-in-progress updates) -->
+      <!-- One-line gift banner (includes streak-in-progress updates) -->
       <div class="gift-banner" id="giftBanner">
         <span class="gift-banner-icon" id="giftBannerIcon" aria-hidden="true">&gt;</span>
-        <span class="gift-banner-text" id="giftBannerText">Waiting for the first gift...</span>
-        <span class="gift-banner-meta" id="giftBannerMeta">ROSE x1 = 1 ROLL</span>
+        <span class="gift-banner-text" id="giftBannerText"></span>
+        <span class="gift-banner-meta" id="giftBannerMeta"></span>
       </div>
-
-      <div class="bottom-row">
-        <section class="leaderboard" aria-label="Top gifters">
-          <h2>TOP GIFTERS</h2>
-          <ol id="leaderboard"><li class="empty">No gifts yet — be the first!</li></ol>
-        </section>
-        <ul class="feed" id="feed" aria-label="Live feed"></ul>
-      </div>
-
-      <p class="gift-menu">
-        1 DIAMOND = 1 ROLL &bull; 10 = POWER POP &bull; 100 = EPIC STORM (RARE+ GUARANTEED) &bull;
-        1,000 = EPIC+ GUARANTEED &bull; 10,000+ = LEGENDARY GUARANTEED &bull;
-        100 LIKES = BONUS ROLL &bull; FOLLOW = 1 ROLL
-      </p>
     </section>
 
     <!-- ================= Setup / rehearsal panel (hidden in overlay) ================= -->
@@ -126,12 +101,12 @@
       <details open>
         <summary>REHEARSAL SIMULATOR — PRETEND GIFTS</summary>
         <div class="sim-grid" id="simGrid">
-          <button type="button" class="sim-btn" data-sim="rose">ROSE<br /><small>1 DIAMOND · 1 ROLL</small></button>
-          <button type="button" class="sim-btn" data-sim="tiktok">TIKTOK<br /><small>5 · 2 ROLLS</small></button>
-          <button type="button" class="sim-btn" data-sim="heart">HEART<br /><small>25 · 3 ROLLS</small></button>
-          <button type="button" class="sim-btn" data-sim="gem">GEM<br /><small>100 · EPIC STORM</small></button>
-          <button type="button" class="sim-btn" data-sim="galaxy">GALAXY<br /><small>1,000 · EPIC+ GUARANTEED</small></button>
-          <button type="button" class="sim-btn" data-sim="lion">LION<br /><small>29,999 · LEGENDARY</small></button>
+          <button type="button" class="sim-btn" data-sim="rose">ROSE<br /><small>1 COIN · 1 ROLL</small></button>
+          <button type="button" class="sim-btn" data-sim="tiktok">TIKTOK<br /><small>5 COINS · 5 ROLLS</small></button>
+          <button type="button" class="sim-btn" data-sim="heart">HEART<br /><small>25 COINS · 20 ROLLS</small></button>
+          <button type="button" class="sim-btn" data-sim="gem">GEM<br /><small>100 COINS · EPIC STORM</small></button>
+          <button type="button" class="sim-btn" data-sim="galaxy">GALAXY<br /><small>1,000 COINS · EPIC+</small></button>
+          <button type="button" class="sim-btn" data-sim="lion">LION<br /><small>29,999 COINS · LEGENDARY</small></button>
         </div>
         <div class="sim-row">
           <button type="button" class="small-btn" id="simLikeBtn">Simulate +100 likes</button>

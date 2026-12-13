@@ -34,31 +34,35 @@ gift-bridge/server.mjs ──Socket.IO──▶ live.html  (the game, 9:16)
 
 ## What a gift does (the game rules)
 
-Rewards scale with the gift's **total diamond value** (unit price × streak
-count, as reported by TikTok — never guessed from the gift's name):
+The rule is deliberately simple: **1 coin = 1 roll** — a 1-coin Rose is
+exactly 1 roll, a ×10 Rose streak (10 coins) is 10 rolls, a 25-coin gift is
+25 rolls — capped at **20 rolls** so a huge gift doesn't queue thousands of
+reveals. Rewards scale with the gift's **total coin value** (unit price ×
+streak count, as reported by TikTok — never guessed from the gift's name).
+The bridge maps the connector's `diamondCount` price field to coins; coins
+are what viewers spend. (TikTok pays creators in Diamonds at its own rate —
+that's separate and not shown in the game.)
 
-| Total diamonds | Rolls | Luck | Effect | Guarantee |
+| Total coins | Rolls | Luck | Effect | Guarantee |
 | --- | --- | --- | --- | --- |
-| 1–4💎 (e.g. 🌹 Rose) | 1 | ×1 | sparkle | — |
-| 5–9💎 | 2 | ×1 | sparkle | — |
-| 10–49💎 | 3 | ×2 | power pop | — |
-| 50–99💎 | 5 | ×2 | big burst | — |
-| 100–999💎 | 8 | ×3 | epic storm (screen shake) | best roll ≥ Rare |
-| 1,000–9,999💎 (e.g. 🌌 Galaxy) | 12 | ×4 | legendary supernova (shake + flash) | best roll ≥ Epic |
-| 10,000💎+ (e.g. 🦁 Lion) | 20 | ×5 | legendary supernova | best roll ≥ Legendary |
+| under 10 | = coins | ×1 | sparkle | — |
+| 10–99 | 20 (cap) | ×2 | power pop / big burst | — |
+| 100–999 | 20 | ×3 | epic storm (screen shake) | best roll ≥ Rare |
+| 1,000–9,999 (e.g. Galaxy) | 20 | ×4 | legendary supernova (shake + flash) | best roll ≥ Epic |
+| 10,000+ (e.g. Lion) | 20 | ×5 | legendary supernova | best roll ≥ Legendary |
 
 Each roll draws an aura (Common → Mythic). Luck multiplies the rarer weights,
-so a Galaxy isn't just *more* rolls — every roll is luckier too. The gifter's
-name, gift, count and total diamonds appear on a banner; diamonds feed a
-persistent "hero power" level and a top-gifters leaderboard
-(saved in the browser's local storage).
+so a Galaxy isn't just *more* rolls — every roll is luckier too. On stream
+the stage stays nearly text-free: the block hero, its aura (which changes
+colour to the best rolled aura), the aura name, a one-line gift banner
+(name + gift + coins/rolls), and the coin/level counters. Session stats
+live in the setup panel only (saved in the browser's local storage).
 
 Free interactions, so non-gifters aren't invisible:
 
-- **❤️ 100 likes = +1 bonus roll** (credited to the most recent gifter).
+- **100 likes = +1 bonus roll** (credited to the most recent gifter).
 - **Follow = +1 bonus roll.**
-- Chat shows in the rehearsal feed (hidden in overlay mode to keep the
-  stream view clean).
+- Chat is received by the bridge but not displayed on the stage.
 
 Streakable gifts (hold-to-send) are handled correctly: intermediate updates
 only tick the banner counter up; the reward is paid **once**, on the final
@@ -122,8 +126,8 @@ curl -X POST http://localhost:3000/api/simulate \
      (window/screen capture), cropped to the same 9:16 area. Menu names vary
      by version — window capture always works.
 5. Pin a chat message telling viewers the rules, e.g.:
-   *"🌹 any gift = aura rolls for the hero! 100💎+ guarantees Rare+,
-   1000💎 guarantees Epic+, 🦁 = Legendary guaranteed. Top gifter board below!"*
+   *"1 coin = 1 roll for the hero (cap 20)! 100 coins guarantees Rare+,
+   1,000 coins Epic+, 10,000+ Legendary. 100 likes or a follow = bonus roll!"*
 6. Test with a second account sending the cheapest gift (🌹 Rose) — only if
    you're comfortable spending the coins; the simulator covers everything else.
 
@@ -140,10 +144,9 @@ curl -X POST http://localhost:3000/api/simulate \
   is rehearsal-only. Real gifts need the bridge running locally and the
   page opened from `http://localhost:3000` (HTTPS pages also can't reliably
   reach a plain-`http://localhost` bridge — hence localhost, not Pages).
-- **Diamond counts** come from the connector's gift metadata. If TikTok
-  withholds a price, the game falls back to "1💎 each" so the gifter still
-  gets their rolls instead of nothing. Diamond *value* shown is metadata,
-  not a payout figure.
+- **Coin counts** come from the connector's gift metadata (its
+  `diamondCount` field). If TikTok withholds a price, the game falls back to
+  "1 coin each" so the gifter still gets their rolls instead of nothing.
 - **Public names.** Gifters' nicknames/@handles already appear in your LIVE
   chat; the overlay shows the same public info. Nothing is uploaded anywhere.
 - **Not affiliate-grade uptime.** For a monetised production show, look at

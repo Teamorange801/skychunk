@@ -5,8 +5,10 @@
 // listen to a public LIVE room by @username, normalises every event into one
 // small shape, and forwards it to the game page over Socket.IO:
 //
-//   { type:"gift", userId, uniqueId, nickname, giftName, diamondCount,
-//     repeatCount, repeatEnd, giftType, totalDiamonds }
+//   { type:"gift", userId, uniqueId, nickname, giftName, coinCount,
+//     repeatCount, repeatEnd, giftType, totalCoins }
+//   (coinCount mirrors the connector's diamondCount price field: coins are
+//   what viewers spend; diamondCount/totalDiamonds are kept as aliases.)
 //   { type:"chat" | "like" | "follow" | "share" | "roomUser", ... }
 //
 // Usage:
@@ -83,9 +85,11 @@ export function normalizeGiftEvent(event, availableGifts) {
     giftName,
     giftType,
     diamondCount, // null = connector didn't tell us; game treats it as 1 each
+    coinCount: diamondCount,
     repeatCount,
     repeatEnd,
     totalDiamonds: diamondCount === null ? null : diamondCount * repeatCount,
+    totalCoins: diamondCount === null ? null : diamondCount * repeatCount,
   };
 }
 
